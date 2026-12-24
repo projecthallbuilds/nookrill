@@ -1,0 +1,4201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nookrill · Room planner</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  --ink: #1c302e;
+  --mute: #526461;
+  --line: #dce2dd;
+  --teal: #0c645a;
+  --paper: #fffefa;
+  --sheet: #f0f3f0;
+  --edge: clamp(20px, 3vw, 46px);
+  font: 16px/1.35 "Segoe UI Variable Text", "Segoe UI", Arial, sans-serif;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+}
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column }
+button, input { color: inherit; background: none; font: inherit; border: 0; padding: 0; min-width: 0 }
+button {
+  cursor: pointer; display: inline-flex; justify-content: center; align-items: center;
+  font-weight: 600; border-radius: 9px; gap: 9px; min-height: 40px; touch-action: manipulation;
+}
+button:hover:enabled { background-color: #eaf0ec }
+button:active:enabled { background-color: #dbe9e3 }
+button:disabled { opacity: .32; cursor: default }
+:focus-visible { outline: 3px solid #359d92; outline-offset: 3px }
+[hidden] { display: none !important }
+i, i svg { display: block; flex-shrink: 0; pointer-events: none }
+i svg { width: 21px; height: 21px }
+header, .brand, .tools, .units, .view-tools, .field, .number, .area, .chosen, h2 {
+  display: flex; align-items: center;
+}
+header {
+  height: 82px; padding: 0 var(--edge); gap: 22px; background: var(--paper);
+  border-bottom: 1px solid var(--line); flex: none;
+}
+.brand { font-size: 28px; letter-spacing: -1.35px; font-weight: 720; gap: 10px; color: #093e3a }
+.divider { width: 1px; height: 26px; background: var(--line); flex: none }
+#rename, #name { padding: 5px 8px; margin-left: -8px; font-size: 19px; font-weight: 600; letter-spacing: -.4px }
+#roomName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#rename i svg { width: 16px; height: 16px; color: var(--mute) }
+#name { border-radius: 6px; width: 270px; box-shadow: inset 0 0 0 1px var(--teal) }
+.tools { margin-left: auto; gap: 4px; flex: none }
+.tools button, .view-tools button { min-width: 40px }
+.tools .divider { margin: 0 14px }
+#grid { padding: 0 14px; margin-right: 10px; border: 1px solid var(--line) }
+#grid[aria-pressed=true] { color: #075d52; background: #e2f1e9; border-color: #c3ded3 }
+#grid i svg { width: 18px; height: 18px; stroke-width: 1.9 }
+.units { border-radius: 11px; background: #edf0ed; padding: 4px; gap: 2px }
+.units button { min-height: 33px; border-radius: 8px; min-width: 45px; font-size: 17px; color: var(--mute) }
+.units button[aria-pressed=true] { background: #fff; color: var(--teal); box-shadow: 0 1px 5px #21353226 }
+main { flex: 1; display: flex; flex-direction: column; min-height: 0 }
+#workspace { min-height: 330px; flex: 1; position: relative; overflow: hidden; background: var(--sheet); user-select: none }
+#plan { display: block; width: 100%; height: 100%; position: absolute; inset: 0; touch-action: none }
+.view-tools {
+  position: absolute; right: var(--edge); bottom: 23px; padding: 4px; border: 1px solid #d5dcd6;
+  background: var(--paper); border-radius: 13px; box-shadow: 0 3px 8px #2538310a, 0 6px 16px #2538310a;
+}
+.view-tools .divider { margin: 0 5px; height: 23px }
+#zoomLevel { font-weight: 600; min-width: 58px; text-align: center }
+#fit { padding: 0 13px 0 9px }
+#scale { position: absolute; bottom: 30px; left: var(--edge); font-size: 14px; color: #3a514e; text-align: center; font-weight: 600; pointer-events: none }
+#scale div { margin-top: 3px; border: 1.6px solid currentColor; border-top: 0; height: 7px; background: linear-gradient(currentColor,currentColor) center bottom / 1px 4px no-repeat }
+#scale.on-floor { padding: 5px 10px 8px; border-radius: 8px; background: #fffefaee }
+#inspector {
+  display: grid; grid-template-columns: 1fr 1.24fr 1fr; padding: 26px 0 29px;
+  background: var(--paper); border-top: 1px solid #d7ddd7; box-shadow: 0 -3px 16px #233a3104;
+  position: relative;
+}
+#inspector section { padding: 0 var(--edge); min-width: 0; display: flex; flex-direction: column }
+#inspector section + section { border-left: 1px solid var(--line) }
+h2 { font-size: 20px; font-weight: 650; letter-spacing: -.55px; margin: 0 0 20px; gap: 11px }
+h2 i { color: var(--teal) }
+h2 i svg { width: 23px; height: 23px }
+.measurements { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 20px }
+.measurements label, .area span { color: #465855; font-weight: 500; font-size: 16px }
+.field, #wallHex { border-radius: 10px; border: 1px solid #d6ddd7; background: white; box-shadow: 0 1px 2px #1f383309 }
+.field { justify-content: space-between; padding: 2px }
+.field:focus-within { border-color: var(--teal); box-shadow: 0 0 0 2px #0f625717 }
+.field:has([aria-invalid=true]), #wallHex[aria-invalid=true] { border-color: #bb4726 }
+.field button { min-width: 35px; color: var(--teal) }
+.field i svg { width: 17px; height: 17px; stroke-width: 2 }
+.number { justify-content: center; min-width: 0; gap: 5px; flex: 1 }
+.number input { font-size: 18px; font-weight: 600; text-align: right; outline: none; width: 4ch; field-sizing: content; min-width: 3.6ch; max-width: 100%; height: 38px }
+.unit { color: var(--mute); font-size: 16px }
+.area { margin-top: auto; padding-top: 13px; border-top: 1px solid var(--line); justify-content: space-between }
+.area output { font-size: 19px; font-weight: 650; color: var(--teal); letter-spacing: -.3px }
+#floors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 14px }
+#floors button { flex-direction: column; font-size: 14px; font-weight: 500; gap: 6px; position: relative; white-space: nowrap }
+#floors button:hover:enabled, #floors button:active:enabled { background: transparent }
+#floors canvas { width: 100%; height: 50px; border-radius: 8px; border: 1px solid #4d381822; display: block }
+#floors button:hover canvas, #swatches button:hover { outline: 2px solid #78aea6; outline-offset: 2px }
+#floors button[aria-pressed=true] { color: var(--teal); font-weight: 650 }
+#floors [aria-pressed=true] canvas, #swatches button[aria-pressed=true] { outline: 2px solid var(--teal); outline-offset: 2px }
+#floors i {
+  position: absolute; right: 6px; top: 6px; border-radius: 50%; width: 21px; height: 21px;
+  display: grid; place-items: center; background: var(--teal); color: white; box-shadow: 0 1px 4px #0001;
+}
+#floors i svg { width: 14px; height: 14px; stroke-width: 2.8 }
+#floors [aria-pressed=false] i { display: none }
+#swatches { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 14px 10px; justify-items: center }
+#swatches button {
+  width: 100%; max-width: 38px; min-height: 0; aspect-ratio: 1; border-radius: 50%;
+  border: 1px solid #182a2520; background-color: var(--paint);
+}
+#swatches button:enabled:hover, #swatches button:enabled:active { background-color: var(--paint) }
+#swatches i svg { stroke-width: 2.4; width: 19px; height: 19px }
+#swatches [aria-pressed=false] i { display: none }
+.chosen { gap: 10px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line) }
+#colorName { font-weight: 600; font-size: 16px; letter-spacing: -.3px }
+#wallHex { margin-left: auto; font-size: 15px; font-weight: 500; color: #435851; padding: 9px 5px; width: 102px; text-align: center; text-transform: uppercase }
+.picker {
+  position: relative; border-radius: 50%; padding: 4px; overflow: hidden;
+  background: conic-gradient(#db927b,#e5ce73,#8fc792,#6aadc0,#a39ed3,#d891a9,#db927b);
+}
+.picker i { background: white; border-radius: 50%; padding: 5px }
+.picker i svg { width: 18px; height: 18px }
+.picker:focus-within { outline: 2px solid var(--teal); outline-offset: 3px }
+#wallColor { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer }
+@media (min-width: 1200px), (min-width: 960px) and (max-height: 850px) {
+  main { flex-direction: row }
+  #workspace { min-width: 0 }
+  #inspector {
+    width: clamp(318px, 26vw, 380px); display: block; overflow-y: auto;
+    border-width: 0 0 0 1px; border-style: solid; border-color: var(--line); padding: 0 26px;
+  }
+  #inspector section { padding: 26px 0 }
+  #inspector section + section { border-left: none; border-top: 1px solid var(--line) }
+  .area, .chosen { margin-top: 20px }
+  #floors { column-gap: 11px }
+  #floors button { font-size: 13px }
+  @media (max-height: 860px) {
+    header { height: 69px }
+    #inspector section { padding: 19px 0 }
+    h2 { font-size: 18px; margin-bottom: 14px }
+    .area, .chosen { margin-top: 14px; padding-top: 12px }
+    #floors canvas { height: 40px }
+    #floors, #swatches, .measurements { row-gap: 10px }
+    #swatches button { max-width: 32px }
+  }
+}
+@media (min-width: 760px) and (max-width: 959px) {
+  :root { --edge: 18px }
+  #inspector { grid-template-columns: 1fr 1.15fr 1fr }
+  #floors { column-gap: 9px }
+  #floors button { font-size: 12px }
+  .measurements { column-gap: 7px }
+  .field button { min-width: 27px }
+  .number input { font-size: 16px }
+  #swatches { column-gap: 8px }
+  #wallHex { width: 85px }
+  #colorName { font-size: 14px }
+  .chosen { gap: 6px }
+}
+@media (max-width: 759px) {
+  :root { --edge: 19px }
+  header { height: 62px; gap: 6px; padding: 0 12px }
+  .brand { font-size: 21px; gap: 5px; letter-spacing: -.8px }
+  .brand svg { width: 27px; height: 32px }
+  header > .divider, .tools .divider, #grid span { display: none }
+  #rename, #name { font-size: 16px; margin: 0; padding: 4px }
+  .tools { gap: 1px }
+  .tools button, .view-tools button { min-width: 34px; min-height: 36px }
+  #grid { padding: 0; margin: 0 5px }
+  .units { padding: 3px }
+  .units button { min-width: 32px; min-height: 30px; font-size: 15px }
+  main { display: block; overflow: auto }
+  #workspace { height: 47dvh; min-height: 310px; position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line) }
+  .view-tools { bottom: 11px; right: 12px; padding: 2px; font-size: 14px }
+  #zoomLevel { min-width: 48px }
+  #scale { left: 16px; bottom: 17px; font-size: 12px }
+  #inspector { display: block; border: 0; padding: 0 var(--edge) }
+  #inspector section { padding: 22px 0 }
+  #inspector section + section { border: 0; border-top: 1px solid var(--line) }
+  h2 { margin-bottom: 16px; font-size: 18px }
+  .area, .chosen { margin-top: 16px }
+  .measurements { grid-template-columns: 1fr 1fr; gap: 5px 13px }
+  .measurements label { grid-row: 1; font-size: 14px }
+  .field button { min-width: 30px }
+  .number input { font-size: 16px }
+  #floors canvas { height: 58px }
+  #swatches button { max-width: 44px }
+}
+@media (max-width: 520px) {
+  #rename, #name { position: absolute; z-index: 2; top: 65px; left: 10px; max-width: 60%; min-height: 31px; font-size: 14px; padding: 3px 8px; background: #fffeface }
+  #rename i svg { width: 13px; height: 13px }
+}
+@media (max-width: 370px) {
+  header { padding: 0 6px }
+  .brand { font-size: 18px }
+  .brand svg { width: 23px }
+  .tools button { min-width: 29px }
+  .field button { min-width: 24px }
+  #floors button { font-size: 12px }
+}
+@media (max-width: 759px) and (max-height: 580px) {
+  #workspace { position: relative; min-height: 290px }
+}
+
+.panel { display: contents }
+#workspace { container-type: inline-size }
+#dock {
+  position: absolute; bottom: 23px; left: 50%; transform: translateX(-50%);
+  display: flex; padding: 4px; align-items: center; gap: 3px; border-radius: 13px;
+  background: var(--paper); border: 1px solid #d5dcd6;
+  box-shadow: 0 3px 8px #2538310a, 0 6px 16px #2538310a;
+}
+#dock button { padding: 0 15px; flex: none }
+#dock button i { color: var(--teal) }
+#dock .divider { height: 23px; margin: 0 3px }
+#dock button[aria-pressed=true], #flipDoor { background: var(--teal); color: white }
+#dock button[aria-pressed=true] i { color: inherit }
+#notice {
+  position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); pointer-events: none;
+  background: #193e39; color: white; font-size: 15px; padding: 9px 16px; width: max-content;
+  max-width: 90%; border-radius: 10px; text-align: center; box-shadow: 0 3px 15px #21353226;
+}
+#openingTargets button { position: absolute; min-height: 0; touch-action: none; cursor: grab; background: transparent }
+#openingTargets button:focus-visible { outline: 3px solid #058979; outline-offset: 3px }
+#openingCount { color: var(--teal); background: #e2f1e9; padding: 3px 9px; font-size: 15px; border-radius: 10px }
+#openings { overflow: auto; height: 164px; scrollbar-width: thin }
+#openings button {
+  width: 100%; padding: 0 12px; height: 49px; gap: 10px; font-size: 16px; font-weight: 600;
+  border: 1px solid var(--line); margin-bottom: 6px;
+}
+#openings button:last-child { margin-bottom: 0 }
+#openings small { margin-left: auto; font-size: 14px; font-weight: 500; color: var(--mute) }
+#openings i { color: var(--teal) }
+#openings button[aria-pressed=true], #walls button[aria-pressed=true] {
+  background: #e6f3eb; border-color: #399183; color: #075d52;
+}
+#openingTitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#walls { display: grid; grid-template-columns: repeat(4,1fr); gap: 7px }
+#walls button { flex-direction: column; font-size: 14px; font-weight: 500; border: 1px solid var(--line); height: 82px }
+#walls i { width: 28px; height: 22px; border-radius: 3px; border: 1px solid #aebfb7; position: relative }
+#walls i::after { content: ''; position: absolute; background: var(--teal); border-radius: 2px }
+#wallTop i::after { inset: -1px -1px auto; height: 5px }
+#wallBottom i::after { inset: auto -1px -1px; height: 5px }
+#wallLeft i::after { inset: -1px auto -1px -1px; width: 5px }
+#wallRight i::after { inset: -1px -1px -1px auto; width: 5px }
+.opening-actions { display: flex; gap: 9px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line) }
+.opening-actions button { min-height: 46px; gap: 7px; padding: 0 10px; border: 1px solid var(--line); font-size: 16px }
+#centerOpening { color: var(--teal); flex: 1 }
+#centerOpening:has(+ #flipDoor:not([hidden])) { flex: 0 0 48px }
+#centerOpening:has(+ #flipDoor:not([hidden])) span { display: none }
+#flipDoor { flex: 1; border-color: var(--teal) }
+#flipDoor:hover { background: #084f48 }
+#deleteOpening { color: #a74b36; width: 48px }
+#deleteOpening:hover { background: #f9ebe6 }
+@container (max-width: 920px) {
+  #dock { left: 45% }
+  #dock button { padding: 0 10px; gap: 6px; font-size: 15px }
+  #scale { left: 16px }
+  .view-tools { right: 16px }
+}
+@container (max-width: 805px) {
+  #dock { left: 17px; transform: none }
+  #scale { display: none }
+}
+@container (max-width: 610px) {
+  #plan { height: calc(100% - 51px) }
+  #scale { display: block; bottom: 70px }
+  .view-tools { bottom: 62px }
+  #dock { bottom: 9px; left: 50%; transform: translateX(-50%); padding: 3px }
+  #dock button { min-height: 35px; padding: 0 8px; gap: 5px }
+  #notice { bottom: 112px; font-size: 13px }
+}
+@media (min-width: 1200px), (min-width: 960px) and (max-height: 850px) {
+  .opening-actions { margin-top: 20px }
+  #openings { height: auto; max-height: 164px }
+}
+@media (min-width: 760px) and (max-width: 959px) {
+  #walls { gap: 4px }
+  #walls button { font-size: 12px }
+  .opening-actions { gap: 6px }
+  .opening-actions button { padding: 0 5px; font-size: 14px; gap: 4px }
+  #centerOpening:has(+ #flipDoor:not([hidden])), #deleteOpening { flex-basis: 40px; width: 40px }
+  #openings button { padding: 0 8px; font-size: 14px }
+}
+@media (max-width: 759px) {
+  #workspace { height: 51dvh; min-height: 350px }
+  #openingPanel { display: flex; flex-direction: column }
+  #inspector #openingPanel .opening-size { order: -2; border-top: none }
+  #inspector #openingPanel .placement { order: -1 }
+  #inspector #openingPanel .opening-list { border-top: 1px solid var(--line) }
+  .opening-actions { margin-top: 16px; border: 0; padding: 0 }
+  #walls button { height: 66px }
+  #openings { height: auto; max-height: 164px }
+}
+@media (max-width: 759px) and (max-height: 580px) {
+  #workspace { min-height: 324px }
+}
+
+#furnish, #pieces { padding: 0 16px; background: var(--teal); color: white; margin-left: 12px }
+#furnish:hover { background: #094a44 }
+#pieces { color: var(--teal); background: #e2f1e9; border: 1px solid #c3ded3 }
+#pieces:hover { background: #cfe7dd }
+#itemTargets button {
+  position: absolute; min-height: 0; touch-action: none; cursor: grab; background: transparent; border-radius: 0;
+}
+#itemTargets button:focus-visible { outline: 3px solid #058979; outline-offset: 3px }
+#catalogPanel {
+  grid-column: 1/-1; display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
+  padding: 0 var(--edge); gap: 12px;
+}
+#catalogPanel button {
+  display: flex; flex-direction: column; font-size: 15px; font-weight: 600; gap: 4px;
+  height: 99.5px; background: #f7f6f0; border: 1px solid #e1e4dc;
+}
+#catalogPanel canvas { width: 120px; max-width: 100%; height: 62px; object-fit: contain; pointer-events: none }
+#catalogPanel button:hover { border-color: var(--teal); background: #e9f4ed }
+#clearFurniture,#snap { min-height: 27px; padding: 4px 9px; font-size: 13px; font-weight: 600; margin-left: auto; flex: none }
+#clearFurniture { color: var(--mute); border: 1px solid var(--line) }
+#clearFurniture:hover { color: #a74b36; background: #f9ebe6 }
+#snap { color: var(--mute); background: var(--sheet) }
+#snap[aria-pressed=true] { color: var(--teal); background: #e2f1e9 }
+#itemList { overflow: auto; height: 163px; scrollbar-width: thin }
+#itemList button {
+  width: 100%; padding: 0 7px; height: 48px; gap: 6px; font-size: 15px; font-weight: 600;
+  border: 1px solid var(--line); margin-bottom: 6px; text-align: left;
+}
+#itemList button:last-child { margin-bottom: 0 }
+#itemList button[aria-pressed=true] { background: #e6f3eb; border-color: #399183; color: #075d52 }
+#itemList canvas { width: 54px; flex: none }
+#itemList small { font-size: 12px; font-weight: 500; color: var(--mute); margin-left: auto; white-space: nowrap }
+.item-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; flex: 1 }
+.item-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 500; color: var(--mute); min-width: 0 }
+.item-fields label span,.piece-actions label {
+  border-radius: 10px; border: 1px solid #d6ddd7; background: white; box-shadow: 0 1px 2px #1f383309;
+  display: flex; align-items: center; padding: 0 14px; flex: 1; min-height: 42px; gap: 4px;
+}
+.item-fields input,#itemAngle { width: 100%; height: 100%; font-size: 18px; font-weight: 600; color: var(--ink); outline: none }
+.item-fields label span:focus-within,.piece-actions label:focus-within { border-color: var(--teal); box-shadow: 0 0 0 2px #0f625717 }
+.item-fields label span:has([aria-invalid=true]),.piece-actions label:has([aria-invalid=true]) { border-color: #bb4726 }
+#itemName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.item-style h2 { position: relative; padding-right: 40px }
+.item-style .picker { position: absolute; right: 0 }
+#itemColor { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer }
+#itemSwatches { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px 10px; justify-items: center }
+#itemSwatches button {
+  width: 100%; max-width: 38px; min-height: 0; aspect-ratio: 1; border-radius: 50%; border: 1px solid #182a2520;
+}
+#itemSwatches button:hover { outline: 2px solid #78aea6; outline-offset: 2px }
+#itemSwatches [aria-pressed=true] { outline: 2px solid var(--teal); outline-offset: 2px }
+#itemSwatches [aria-pressed=false] i { display: none }
+#itemSwatches i svg { width: 19px; height: 19px; stroke-width: 2.4 }
+.piece-actions { margin-top: auto; padding-top: 15px; border-top: 1px solid var(--line); display: flex; gap: 9px }
+.piece-actions label { min-width: 62px; color: var(--mute); padding: 0 8px; justify-content: center }
+#itemAngle { text-align: center; max-width: 45px }
+.piece-actions button { width: 20%; height: 46px; color: var(--teal); border: 1px solid var(--line) }
+#rotateItem { color: white; background: var(--teal); border-color: var(--teal) }
+#rotateItem:hover { background: #084f48 }
+#deleteItem { color: #a74b36 }
+#deleteItem:hover { background: #f9ebe6 }
+@media (min-width: 1200px), (min-width: 960px) and (max-height: 850px) {
+  #catalogPanel { padding: 23px 0; grid-template-columns: repeat(2,1fr); gap: 9px }
+  #catalogPanel button { height: 95px; font-size: 14px }
+  .piece-actions { margin-top: 20px }
+  #itemName { font-size: 17px }
+}
+@media (min-width: 760px) and (max-width: 959px) {
+  #itemList small { display: none }
+  #itemList button { justify-content: flex-start }
+  #itemName { font-size: 17px }
+  #itemPanel h2 { gap: 6px }
+  .piece-actions { gap: 6px }
+  #catalogPanel button { font-size: 14px }
+}
+@media (max-width: 759px) {
+  #itemPanel { display: flex; flex-direction: column }
+  #inspector #itemPanel .item-size { order: -2; border-top: none }
+  #inspector #itemPanel .item-style { order: -1 }
+  #inspector #itemPanel .pieces-list { border-top: 1px solid var(--line) }
+  .piece-actions { margin-top: 16px; border: 0; padding: 0 }
+  #catalogPanel { grid-template-columns: repeat(3,minmax(0,1fr)); padding: 16px 0; gap: 7px }
+  #catalogPanel button { height: 90px; font-size: 13px }
+  #catalogPanel canvas { height: 53px }
+  #pieces,#furnish { margin-left: 4px; padding: 0 9px; font-size: 14px; gap: 5px }
+}
+@media (max-width: 630px) {
+  #pieces,#furnish { position: absolute; top: 65px; right: 12px; z-index: 3; min-height: 30px }
+  #pieces i svg,#furnish i svg { width: 16px; height: 16px }
+}
+@media (min-width: 760px) and (max-width: 895px) {
+  header { gap: 12px }
+  #grid span { display: none }
+  #pieces, #furnish { margin-left: 6px; padding: 0 9px }
+  .brand { font-size: 24px }
+}
+@container (max-width: 1020px) {
+  #dock { left: 45% }
+  #dock button { padding: 0 9px; font-size: 15px; gap: 6px }
+  #scale { left: 16px }
+  .view-tools { right: 16px }
+}
+@container (max-width: 915px) {
+  #dock { left: 16px; transform: none }
+  #scale { display: none }
+}
+@container (max-width: 705px) {
+  #dock button { padding: 0 8px; font-size: 14px }
+  #dock button i svg { width: 17px; height: 17px }
+  #dock .divider { display: none }
+  #dock { left: 8px }
+  .view-tools { right: 8px }
+  .view-tools button { min-width: 32px }
+  #fit { padding: 0 7px }
+}
+@container (max-width: 610px) {
+  #dock { left: 50%; transform: translateX(-50%) }
+  #scale { display: block }
+}
+@container (max-width: 408px) {
+  #dock { width: calc(100% - 16px); justify-content: space-evenly; gap: 0 }
+  #dock button { flex-direction: column; flex: 1; font-size: 12px; padding: 2px; gap: 1px }
+}
+
+#workspace { --status-height: 53px }
+#drawing { position: absolute; inset: 0 0 var(--status-height); overflow: hidden }
+#workspace:has(#checks[hidden]) #drawing { bottom: 0 }
+#checks {
+  position: absolute; inset: auto 0 0; height: var(--status-height);
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 0 var(--edge); background: #f7fbf7; border-top: 1px solid #d5e0d9;
+}
+#statusLine, #layoutStatus, #wallGaps { display: flex; align-items: center }
+#statusLine { gap: 14px; min-width: 0 }
+#layoutStatus { gap: 9px; color: var(--teal); font-weight: 600; min-width: 0 }
+#statusText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#layoutStatus i svg { width: 22px; height: 22px; stroke-width: 2 }
+#checks:not(.has-issues) [data-icon=warning], #checks.has-issues [data-icon=ok] { display: none }
+#checks.has-issues { background: #fff1eb; border-top-color: #efbeae }
+.has-issues #layoutStatus, #wallGaps .negative { color: #a43520 }
+#reviewIssues { flex: none; padding: 3px 11px; min-height: 31px; border-radius: 8px; color: #9c341e; border: 1px solid #dc9480; font-size: 14px; background: #fffaf6 }
+#reviewIssues:hover { background: #fbe0d7 }
+#gapHint { font-size: 15px; color: var(--mute) }
+#wallGaps { flex: none; gap: 19px; font-size: 15px; color: var(--mute) }
+#wallGaps strong { font-weight: 600; border-right: 1px solid #b7c9c1; padding-right: 19px }
+#wallGaps output { color: var(--ink); margin-left: 2px; font-weight: 650; font-size: 16px; white-space: nowrap }
+#issuePanel {
+  position: absolute; bottom: calc(100% + 9px); left: var(--edge); width: min(390px,94%); z-index: 3;
+  box-shadow: 0 8px 36px #152b2630; border-radius: 15px; background: var(--paper); padding: 15px 20px;
+  border: 1px solid var(--line); max-height: min(44dvh,410px); overflow: auto;
+}
+#issuePanel h2 { justify-content: space-between; margin-bottom: 5px }
+#closeIssues { min-height: 32px; width: 32px }
+#issueList>div { padding: 13px 0 4px; display: grid; gap: 7px; border-top: 1px solid var(--line) }
+#issueList>div+div { margin-top: 10px }
+#issueList strong { color: #a43520; font-size: 16px; font-weight: 600 }
+#issueList span { font-size: 14px; color: var(--mute) }
+#issueList>div>div { display: flex; gap: 6px; flex-wrap: wrap }
+#issueList button { border: 1px solid var(--line); padding: 4px 10px; min-height: 34px; font-size: 14px }
+#issueList button:last-child { background: var(--teal); color: white; margin-left: auto }
+#itemList button.conflict,#openings button.conflict { border-color: #e27e67; color: #a43520; background: #fff8f4 }
+#itemList button.conflict[aria-pressed=true], #openings button.conflict[aria-pressed=true] { border-color: #ca492f; background: #ffe6dd }
+@container (max-width: 1020px) {
+  #checks { padding: 0 14px; gap: 12px }
+  #wallGaps { gap: 12px; font-size: 14px }
+  #wallGaps strong { display: none }
+  #wallGaps output { font-size: 15px }
+  #statusLine { gap: 9px }
+  #layoutStatus { font-size: 15px }
+}
+@container (max-width: 805px) {
+  #drawing { bottom: 73px }
+  #checks { height: 73px; gap: 3px; flex-direction: column; justify-content: center; align-items: stretch }
+  #statusLine, #wallGaps { justify-content: space-between }
+  #statusLine { min-height: 31px }
+  #gapHint { font-size: 13px }
+  #wallGaps { max-width: 590px }
+}
+@container (max-width: 545px) {
+  #wallGaps { gap: 5px; font-size: 12px }
+  #wallGaps output { display: block; margin: 0; font-size: 13px }
+  #issuePanel { width: 96%; left: 2%; padding: 10px 12px }
+  #reviewIssues { padding: 3px 8px; font-size: 13px; min-height: 27px }
+  #layoutStatus { font-size: 14px }
+  #layoutStatus i svg { width: 18px; height: 18px }
+  #checks { padding: 0 10px }
+}
+@media (max-width: 759px) {
+  #workspace:has(#checks:not([hidden])) { height: calc(51dvh + 60px); min-height: 390px }
+}
+
+#viewMode {
+  display: flex; padding: 4px; background: #eaf0ec; border-radius: 12px; margin-left: auto;
+  gap: 2px; flex: none;
+}
+#viewMode button { min-height: 36px; padding: 0 12px; gap: 7px; color: var(--mute) }
+#viewMode i svg { width: 18px; height: 18px }
+#viewMode button[aria-pressed=true] { background: var(--teal); color: white; box-shadow: 0 1px 3px #09322f20 }
+.three #workspace, .three #workspace:has(#checks:not([hidden])) {
+  background: radial-gradient(ellipse at 45% 36%,#ffffff 0%,#f4f3ed 46%,#e0e5df 100%);
+  border: none; flex: 1; position: relative; height: 100%; min-height: 0;
+}
+.three #checks,.three #inspector,.three #dock,.three #itemTargets,.three #openingTargets,.three #scale,
+.three #grid,.three #pieces,.three #furnish { display: none }
+.three #drawing { inset: 0 }
+.three #plan { height: 100% }
+.three #roomName { max-width: 20vw }
+.three #viewMode { position: absolute; left: 50%; transform: translateX(-50%) }
+#orbitTools {
+  display: flex; padding: 4px; gap: 5px; background: var(--paper); border: 1px solid #d5dcd6;
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 23px; border-radius: 13px;
+  align-items: center; box-shadow: 0 3px 8px #2538310a,0 6px 16px #2538310a;
+}
+#orbitTools button { min-width: 46px; color: var(--teal) }
+#orbitTools .divider { margin: 0 6px }
+#resetView { background: #e2f1e9 }
+#orbitInfo { position: absolute; left: var(--edge); bottom: 36px; display: flex; gap: 9px; color: var(--mute); font-weight: 500; align-items: center; pointer-events: none }
+#orbitInfo { bottom: 27px }
+#orbitDimensions { display: block; color: #536861; font-weight: 400; font-size: 14px }
+@media (max-width: 1010px) {
+  #viewMode button { padding: 0 11px }
+  #viewMode i,.three #orbitInfo { display: none }
+  header { gap: 13px }
+  .three #viewMode { position: static; transform: none }
+}
+@media (max-width: 875px) {
+  #orbitTools { left: 14px; transform: none }
+  #viewMode button { padding: 0 8px }
+  .tools .divider { margin: 0 5px }
+  .brand { font-size: 21px }
+}
+@media (max-width: 759px) {
+  #orbitTools { bottom: 11px }
+  #viewMode button { min-height: 31px; font-size: 14px }
+  header { gap: 6px }
+}
+@media (max-width: 630px) {
+  #orbitTools { left: 50%; transform: translateX(-50%); bottom: 63px; padding: 3px; gap: 3px }
+  #orbitTools button { min-width: 42px; min-height: 37px }
+  .three .view-tools { bottom: 11px; left: 50%; right: auto; transform: translateX(-50%) }
+  #viewMode { padding: 3px }
+  #viewMode button { padding: 0 6px; min-width: 33px; font-size: 13px }
+  .three #roomName { max-width: 30vw }
+  .three #rename,.three #name { display: none }
+}
+@media (min-width: 521px) and (max-width: 630px) {
+  #rename, #name { position: absolute; z-index: 2; top: 65px; left: 10px; max-width: 60%; min-height: 31px; font-size: 14px; padding: 3px 8px; background: #fffeface }
+}
+@media (max-width: 400px) {
+  header { gap: 3px; padding: 0 7px }
+  .brand { font-size: 18px }
+  .brand svg { width: 24px }
+  .tools button { min-width: 29px }
+  .units button { min-width: 29px }
+}
+@media (max-width: 354px) {
+  .brand { font-size: 0; gap: 0 }
+  .brand svg { width: 28px }
+}
+
+header { height: 74px; gap: 18px; position: relative; z-index: 4 }
+header .tools { margin-left: auto }
+#viewMode,.three #viewMode { position: static; transform: none; margin-left: auto }
+header .tools .divider { margin: 0 11px }
+#saveState { font-size: 13px; font-weight: 500; color: var(--mute); margin-right: 11px }
+#projectWrap { position: relative }
+#project { background: var(--teal); color: white; padding: 0 14px; gap: 9px }
+#project:hover { background: #084f48 }
+#project i:last-child svg { width: 16px; height: 16px }
+#projectMenu {
+  position: absolute; top: calc(100% + 11px); right: 0; z-index: 12; min-width: 290px;
+  padding: 9px; background: var(--paper); box-shadow: 0 10px 38px #123b3026, 0 2px 6px #0f392909;
+  border-radius: 15px; border: 1px solid var(--line); max-height: calc(100dvh - 84px); overflow: auto;
+}
+#projectMenu hr { border: 0; border-top: 1px solid var(--line); margin: 7px 4px }
+#projectMenu button { width: 100%; padding: 5px 12px; min-height: 44px; justify-content: flex-start; font-size: 16px; font-weight: 500; gap: 12px }
+#projectMenu button i { color: var(--teal) }
+#projectMenu small { margin-left: auto; font-size: 12px; color: var(--mute) }
+#clearSaved { color: #9c412d }
+.menu-caption { font-size: 13px; font-weight: 600; color: var(--mute); padding: 7px 12px }
+#layoutBar {
+  flex: none; display: flex; align-items: center; padding: 0 var(--edge);
+  height: 62px; gap: 5px; background: #fafbf8; border-bottom: 1px solid var(--line);
+}
+#layouts,#compareMode { display: flex; padding: 3px; background: #e9eee9; border-radius: 10px; gap: 2px; margin-right: 7px }
+#layouts button,#compareMode button { gap: 4px; min-height: 33px; padding: 0 14px; border-radius: 8px; color: var(--mute); white-space: nowrap }
+#layouts button[aria-pressed=true],#compareMode button[aria-pressed=true] {
+  color: var(--teal); background: white; box-shadow: 0 1px 5px #21353226;
+}
+#copyLayout,#compare { color: var(--teal); font-size: 15px; gap: 8px; padding: 0 11px; white-space: nowrap }
+#copyLayout i svg,#compare i svg { width: 19px; height: 19px }
+#layoutBar .tools { margin-left: auto }
+#layoutBar .tools button { font-size: 15px }
+#layoutBar .units { padding: 3px }
+dialog {
+  color: var(--ink); background: var(--paper); padding: 26px; border: 1px solid var(--line);
+  border-radius: 20px; box-shadow: 0 18px 68px #061f1d35; max-height: 92dvh;
+}
+dialog::backdrop { background: #17383663; backdrop-filter: blur(4px) }
+#confirmDialog { width: min(440px,94vw) }
+#confirmDialog h2 { font-size: 23px; margin-bottom: 11px }
+#confirmDialog p { color: var(--mute); line-height: 1.5; margin: 0 0 24px; overflow-wrap: anywhere }
+.action-row { display: flex; gap: 10px; justify-content: flex-end }
+.action-row button { padding: 0 16px; border: 1px solid var(--line) }
+#confirmAction { color: white; background: var(--teal); border-color: var(--teal) }
+#comparison { width: min(1050px,96vw); max-width: 96vw }
+.dialog-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 22px }
+.dialog-heading h1 { font-size: 27px; letter-spacing: -.8px; margin: 0; font-weight: 650 }
+#compareTitle:focus { outline: none }
+.dialog-heading #compareMode { margin-left: auto }
+#closeCompare { width: 39px }
+#comparisonCards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px }
+#comparison article { display: flex; flex-direction: column; border-radius: 15px; border: 1px solid var(--line); overflow: hidden; background: white }
+#comparison article.current { border-color: #3a9085; box-shadow: 0 0 0 1px #3a9085 }
+#comparison article h2 { padding: 16px 21px; margin: 0; justify-content: space-between; min-height: 61px }
+#comparison article h2 small { background: #e2f1e9; color: var(--teal); border-radius: 7px; padding: 4px 10px; font-size: 14px; letter-spacing: 0 }
+#comparison canvas { width: 100%; height: auto; max-height: 45dvh; object-fit: contain; background: var(--sheet) }
+.details { display: grid; gap: 6px; padding: 18px 21px; color: var(--mute); font-size: 16px }
+.details strong { color: var(--ink); font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.finish-line { display: flex; align-items: center; gap: 7px }
+.finish-line i { width: 15px; height: 15px; border-radius: 50%; border: 1px solid #0001 }
+.stats { margin-top: 7px; border-top: 1px solid var(--line); padding-top: 13px; display: flex; justify-content: space-between; font-weight: 600 }
+.stats .clear { color: var(--teal) }
+.stats .issue { color: #a43520 }
+#comparison article button { margin: auto 20px 20px; color: var(--teal); border: 1px solid var(--teal); min-height: 44px }
+#comparison article.current button,#comparison article button:hover { color: white; background: var(--teal) }
+.compare-footer { text-align: center; margin-top: 21px; color: var(--mute); font-size: 15px }
+.blank-card { display: flex; flex: 1; justify-content: center; align-items: center; flex-direction: column; padding: 16px; text-align: center }
+.blank-card i svg { width: 36px; height: 36px; color: var(--teal); margin-bottom: 18px }
+.blank-card strong { font-size: 20px }
+.blank-card p { color: var(--mute); margin: 9px 0 21px }
+#comparison .blank-card button { margin: 0; padding: 0 17px }
+@media (min-width: 960px) and (max-height: 850px) {
+  header { height: 62px }
+  #layoutBar { height: 54px }
+  #inspector section { padding: 14px 0 }
+  #itemList { height: 141px }
+  #itemList button { height: 43px; margin-bottom: 5px }
+  .piece-actions { margin-top: 13px; padding-top: 10px }
+  .item-fields { row-gap: 7px }
+  #itemSwatches button { max-width: 33px }
+  #itemSwatches { row-gap: 10px }
+}
+@media (max-width: 1040px) {
+  #saveState { display: none }
+  header { gap: 12px }
+  #layoutBar { padding: 0 16px }
+  #copyLayout,#compare { padding: 0 6px }
+  #layoutBar .tools button { min-width: 36px }
+  #grid { margin-right: 4px }
+  #furnish,#pieces { margin-left: 6px }
+}
+@media (max-width: 890px) {
+  #layouts button { padding: 0 10px }
+  #grid span, #copyLayout span { display: none }
+  #copyLayout { width: 38px }
+  #project { padding: 0 11px }
+  header .tools .divider { margin: 0 6px }
+}
+@media (max-width: 759px) {
+  header { height: 60px; padding: 0 12px; gap: 6px }
+  #project i:last-child, #project span { display: none }
+  #project { padding: 0; min-width: 37px; margin-left: 6px }
+  #layoutBar { height: 54px; padding: 0 10px; gap: 4px }
+  #layouts { margin-right: 0 }
+  #layouts span { display: none }
+  #layouts button { min-width: 32px; min-height: 29px; font-size: 14px }
+  #layoutBar .tools button { font-size: 14px; min-width: 30px }
+  #layoutBar .units button { min-width: 30px }
+  #projectMenu { top: calc(100% + 9px) }
+}
+@media (max-width: 630px) {
+  #rename, #name, #layoutBar #pieces, #layoutBar #furnish { top: 117px }
+  #project { margin-left: 3px; min-width: 34px }
+  #projectMenu { right: -3px }
+  #compare { font-size: 14px; gap: 5px; padding: 0 4px }
+  #copyLayout { width: 30px }
+  #layoutBar #grid { min-width: 31px; margin-right: 2px }
+  #layoutBar #grid i svg { width: 16px; height: 16px }
+  #workspace:has(#checks:not([hidden])) { height: 56dvh; min-height: 385px }
+  .three #workspace:has(#checks:not([hidden])) { height: 100%; min-height: 0 }
+  #comparison { padding: 12px; max-height: 95dvh }
+  .dialog-heading { gap: 4px; margin-bottom: 12px }
+  .dialog-heading h1 { font-size: 18px; letter-spacing: -.5px }
+  #compareMode { margin-right: 0; padding: 2px }
+  #compareMode button { padding: 0 6px; min-height: 29px; font-size: 13px }
+  #closeCompare { min-width: 27px; width: 27px }
+  #comparisonCards { gap: 8px }
+  #comparison article { border-radius: 10px }
+  #comparison article h2 { font-size: 15px; min-height: 45px; padding: 8px; gap: 4px }
+  #comparison article h2 small { font-size: 10px; padding: 3px 4px }
+  #comparison article button { margin: auto 7px 8px; font-size: 13px; min-height: 37px }
+  .details { font-size: 12px; padding: 10px 8px; gap: 6px }
+  .details strong { font-size: 15px }
+  .stats { font-size: 12px; padding-top: 7px; flex-wrap: wrap; gap: 4px }
+  .compare-footer { font-size: 13px; margin-top: 14px }
+  .blank-card { padding: 8px; font-size: 13px }
+  .blank-card strong { font-size: 15px }
+}
+@media (max-width: 420px) {
+  header { gap: 2px; padding: 0 7px }
+  .brand { font-size: 18px; gap: 4px }
+  .brand svg { width: 23px }
+  #viewMode button { min-width: 30px; padding: 0 5px }
+  #compare i, .tools .divider { display: none }
+  header .tools button { min-width: 28px }
+}
+@media (max-width: 354px) {
+  .brand { font-size: 0; gap: 0 }
+  #layoutBar { padding: 0 4px; gap: 1px }
+}
+@page { size: landscape; margin: 9mm }
+@media print {
+  html,body { margin: 0; padding: 0; height: auto; background: white; display: block }
+  body > :not(#printSheet) { display: none !important }
+  body #printSheet { display: block !important; height: auto; width: 100%; max-height: 94vh; object-fit: contain; break-inside: avoid }
+}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 42 46" width="40" height="44" aria-hidden="true">
+      <path fill="#095852" d="M2 12 21 1l19 11-7 4L21 9 9 16v14l-7 4Z"/>
+      <path fill="#0c766b" d="m12 18 7-4 11 6.4V33l-7 4V24.5L19 22v17l-7-4Z"/>
+      <path fill="#093e3a" d="m33 19 7-4v19L21 45 4.5 35.5l7-4L21 37l12-7Z"/>
+    </svg>
+    Nookrill
+  </div>
+  <span class="divider"></span>
+  <button id="rename" title="Rename room" aria-label="Rename room"><span id="roomName"></span><i data-icon="pencil"></i></button>
+  <input id="name" aria-label="Room name" maxlength="36" autocomplete="off" hidden>
+  <div id="viewMode" role="group" aria-label="Room view">
+    <button id="view2d" aria-pressed="true" title="Edit floor plan"><i data-icon="room"></i>2D</button>
+    <button id="view3d" aria-pressed="false" title="View in 3D"><i data-icon="cube"></i>3D</button>
+  </div>
+  <div class="tools">
+    <button id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><i data-icon="undo"></i></button>
+    <button id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><i data-icon="redo"></i></button>
+    <span class="divider"></span>
+    <span id="saveState" role="status"></span>
+    <div id="projectWrap">
+      <button id="project" aria-label="Project" aria-expanded="false" aria-controls="projectMenu"><i data-icon="folder"></i><span>Project</span><i data-icon="down"></i></button>
+      <div id="projectMenu" hidden>
+        <div class="menu-caption" id="storageStatus"></div>
+        <button id="saveProject"><i data-icon="save"></i>Save project file <small>JSON</small></button>
+        <button id="saveLayout" hidden title="Save this design as the first layout in its own project"><i data-icon="room"></i><span></span><small>JSON</small></button>
+        <button id="openProject"><i data-icon="folder"></i>Open project file</button>
+        <input id="importProject" type="file" accept=".json,application/json" hidden>
+        <hr>
+        <div class="menu-caption" id="exportCaption"></div>
+        <button id="exportPNG"><i data-icon="image"></i>Download PNG</button>
+        <button id="printPlan"><i data-icon="print"></i>Print floor plan</button>
+        <hr>
+        <button id="newRoom"><i data-icon="plus"></i>New empty room</button>
+        <button id="exampleRoom"><i data-icon="spark"></i>Open furnished example</button>
+        <button id="clearSaved"><i data-icon="trash"></i>Clear local save</button>
+      </div>
+    </div>
+  </div>
+</header>
+<div id="layoutBar">
+  <div id="layouts" role="group" aria-label="Active layout">
+    <button id="layoutA" aria-pressed="true" aria-label="Layout A"><span>Layout </span>A</button>
+    <button id="layoutB" aria-pressed="false" aria-label="Layout B"><span>Layout </span>B</button>
+  </div>
+  <button id="copyLayout"><i data-icon="copy"></i><span>Copy to B</span></button>
+  <button id="compare"><i data-icon="compare"></i>Compare</button>
+  <div class="tools">
+    <button id="grid" aria-label="Grid" title="Show or hide the grid" aria-pressed="true"><i data-icon="grid"></i><span>Grid</span></button>
+    <div class="units" role="group" aria-label="Display units">
+      <button id="metric" aria-pressed="true" title="Meters">m</button>
+      <button id="feet" aria-pressed="false" title="Feet">ft</button>
+    </div>
+    <button id="furnish" title="Furnish with a living room set"><i data-icon="spark"></i>Furnish</button>
+    <button id="pieces" title="View all furniture" hidden><i data-icon="layers"></i><span id="pieceCount"></span></button>
+  </div>
+</div>
+<main>
+  <section id="workspace" aria-label="Floor plan">
+    <div id="drawing">
+    <canvas id="plan" role="img"></canvas>
+    <div id="itemTargets"></div>
+    <div id="openingTargets"></div>
+    <nav id="dock" aria-label="Plan tools">
+      <button id="room" title="Room settings"><i data-icon="room"></i>Room</button>
+      <span class="divider"></span>
+      <button id="addDoor" aria-label="Add door" title="Add a door"><i data-icon="addDoor"></i>Door</button>
+      <button id="addWindow" aria-label="Add window" title="Add a window"><i data-icon="addWindow"></i>Window</button>
+      <button id="catalog" title="Furniture catalog"><i data-icon="sofa"></i>Furniture</button>
+    </nav>
+    <output id="notice" role="status" hidden></output>
+    <div id="scale"><span id="scaleText"></span><div></div></div>
+    <div id="orbitInfo" hidden><i data-icon="drag"></i><span>Drag to orbit<small id="orbitDimensions"></small></span></div>
+    <div id="orbitTools" role="group" aria-label="3D camera" hidden>
+      <button id="turnLeft" title="Turn left" aria-label="Turn left"><i data-icon="left"></i></button>
+      <button id="resetView" title="Reset camera" aria-label="Reset camera"><i data-icon="cube"></i></button>
+      <button id="turnRight" title="Turn right" aria-label="Turn right"><i data-icon="right"></i></button>
+      <span class="divider"></span>
+      <button id="tiltUp" title="View from above" aria-label="View from above"><i data-icon="up"></i></button>
+      <button id="tiltDown" title="View from lower down" aria-label="View from lower down"><i data-icon="down"></i></button>
+    </div>
+    <div class="view-tools">
+      <button id="zoomOut" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button>
+      <output id="zoomLevel" aria-label="Zoom level"></output>
+      <button id="zoomIn" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button>
+      <span class="divider"></span>
+      <button id="fit" title="Fit room to view"><i data-icon="fit"></i>Fit</button>
+    </div>
+    </div>
+    <div id="checks" hidden>
+      <div id="statusLine">
+        <div id="layoutStatus" role="status" aria-live="polite">
+          <i data-icon="ok"></i><i data-icon="warning"></i><span id="statusText"></span>
+        </div>
+        <button id="reviewIssues" aria-expanded="false" aria-controls="issuePanel" hidden>Review</button>
+      </div>
+      <div id="wallGaps" aria-label="Distances to walls" hidden>
+        <strong>Wall gaps</strong>
+        <span>Left <output id="gapLeft"></output></span>
+        <span>Top <output id="gapTop"></output></span>
+        <span>Right <output id="gapRight"></output></span>
+        <span>Bottom <output id="gapBottom"></output></span>
+      </div>
+      <span id="gapHint">Select a piece to see wall gaps</span>
+      <div id="issuePanel" hidden>
+        <h2>Layout checks<button id="closeIssues" aria-label="Close layout checks"><i data-icon="close"></i></button></h2>
+        <div id="issueList"></div>
+      </div>
+    </div>
+  </section>
+  <aside id="inspector" aria-label="Room settings">
+    <div class="panel" id="roomPanel">
+    <section class="dimensions">
+      <h2><i data-icon="dimensions"></i>Dimensions</h2>
+      <div class="measurements">
+        <label for="width">Width</label>
+        <div class="field">
+          <button id="widthMinus" aria-label="Decrease width"><i data-icon="minus"></i></button>
+          <div class="number"><input id="width" inputmode="decimal" autocomplete="off"><span class="unit"></span></div>
+          <button id="widthPlus" aria-label="Increase width"><i data-icon="plus"></i></button>
+        </div>
+        <label for="depth">Depth</label>
+        <div class="field">
+          <button id="depthMinus" aria-label="Decrease depth"><i data-icon="minus"></i></button>
+          <div class="number"><input id="depth" inputmode="decimal" autocomplete="off"><span class="unit"></span></div>
+          <button id="depthPlus" aria-label="Increase depth"><i data-icon="plus"></i></button>
+        </div>
+      </div>
+      <div class="area"><span>Floor area</span><output id="area" for="width depth" aria-live="polite"></output></div>
+    </section>
+    <section class="materials">
+      <h2><i data-icon="boards"></i>Floor finish</h2>
+      <div id="floors" role="group" aria-label="Floor finish"></div>
+    </section>
+    <section class="colors">
+      <h2><i data-icon="paint"></i>Wall color</h2>
+      <div id="swatches" role="group" aria-label="Wall color"></div>
+      <div class="chosen">
+        <label class="picker" title="Choose a custom color"><i data-icon="pipette"></i><input id="wallColor" type="color" aria-label="Choose a custom wall color"></label>
+        <span id="colorName"></span>
+        <input id="wallHex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Wall color hex code">
+      </div>
+    </section>
+    </div>
+    <div class="panel" id="openingPanel" hidden>
+      <section class="opening-list">
+        <h2><i data-icon="list"></i>Openings <span id="openingCount"></span></h2>
+        <div id="openings" aria-label="Doors and windows"></div>
+      </section>
+      <section class="opening-size">
+        <h2><i data-icon="dimensions"></i><span id="openingTitle"></span></h2>
+        <div class="measurements">
+          <label for="openingWidth">Width</label>
+          <div class="field">
+            <button id="openingWidthMinus" aria-label="Decrease opening width"><i data-icon="minus"></i></button>
+            <div class="number"><input id="openingWidth" inputmode="decimal" autocomplete="off"><span class="unit"></span></div>
+            <button id="openingWidthPlus" aria-label="Increase opening width"><i data-icon="plus"></i></button>
+          </div>
+          <label for="openingOffset" id="offsetLabel">From left</label>
+          <div class="field">
+            <button id="openingOffsetMinus" aria-label="Decrease offset"><i data-icon="minus"></i></button>
+            <div class="number"><input id="openingOffset" inputmode="decimal" autocomplete="off"><span class="unit"></span></div>
+            <button id="openingOffsetPlus" aria-label="Increase offset"><i data-icon="plus"></i></button>
+          </div>
+        </div>
+        <div class="area"><span id="remainingLabel"></span><output id="remaining"></output></div>
+      </section>
+      <section class="placement">
+        <h2><i data-icon="room"></i>Wall</h2>
+        <div id="walls" role="group" aria-label="Move to wall">
+          <button id="wallTop" data-wall="top"><i></i>Top</button>
+          <button id="wallRight" data-wall="right"><i></i>Right</button>
+          <button id="wallBottom" data-wall="bottom"><i></i>Bottom</button>
+          <button id="wallLeft" data-wall="left"><i></i>Left</button>
+        </div>
+        <div class="opening-actions">
+          <button id="centerOpening" title="Center on wall" aria-label="Center on wall"><i data-icon="center"></i><span>Center</span></button>
+          <button id="flipDoor" title="Switch hinge side"><i data-icon="flip"></i>Flip hinge</button>
+          <button id="deleteOpening" title="Delete opening" aria-label="Delete opening"><i data-icon="trash"></i></button>
+        </div>
+      </section>
+    </div>
+    <div id="catalogPanel" hidden aria-label="Furniture catalog"></div>
+    <div class="panel" id="itemPanel" hidden>
+      <section class="pieces-list">
+        <h2><i data-icon="layers"></i>Furniture<button id="clearFurniture" title="Remove all furniture">Clear all</button></h2>
+        <div id="itemList" aria-label="Furniture in room"></div>
+      </section>
+      <section class="item-size">
+        <h2><i data-icon="dimensions"></i><span id="itemName"></span><button id="snap" aria-pressed="true" title="Snap furniture to the grid when dragging"></button></h2>
+        <div class="item-fields">
+          <label>Width<span><input id="itemWidth" inputmode="decimal" autocomplete="off"><small class="unit"></small></span></label>
+          <label>Depth<span><input id="itemDepth" inputmode="decimal" autocomplete="off"><small class="unit"></small></span></label>
+          <label>From left<span><input id="itemLeft" inputmode="decimal" autocomplete="off"><small class="unit"></small></span></label>
+          <label>From top<span><input id="itemTop" inputmode="decimal" autocomplete="off"><small class="unit"></small></span></label>
+        </div>
+      </section>
+      <section class="item-style">
+        <h2><i data-icon="paint"></i>Color
+          <label class="picker" title="Choose a custom color"><i data-icon="pipette"></i><input id="itemColor" type="color" aria-label="Custom furniture color"></label>
+        </h2>
+        <div id="itemSwatches" role="group" aria-label="Furniture color"></div>
+        <div class="piece-actions">
+          <label><input id="itemAngle" aria-label="Rotation in degrees" inputmode="numeric" autocomplete="off">°</label>
+          <button id="rotateItem" title="Rotate 90° clockwise" aria-label="Rotate 90 degrees clockwise"><i data-icon="rotate"></i></button>
+          <button id="duplicateItem" title="Duplicate" aria-label="Duplicate"><i data-icon="copy"></i></button>
+          <button id="deleteItem" title="Delete" aria-label="Delete"><i data-icon="trash"></i></button>
+        </div>
+      </section>
+    </div>
+  </aside>
+</main>
+<dialog id="comparison" aria-labelledby="compareTitle">
+  <div class="dialog-heading">
+    <h1 id="compareTitle" tabindex="-1" autofocus>Compare layouts</h1>
+    <div id="compareMode" role="group" aria-label="Preview style">
+      <button id="compare2d" aria-pressed="true">2D</button>
+      <button id="compare3d" aria-pressed="false">3D</button>
+    </div>
+    <button id="closeCompare" aria-label="Close comparison"><i data-icon="close"></i></button>
+  </div>
+  <div id="comparisonCards"></div>
+  <div class="compare-footer">Choose a layout to continue editing. Both versions stay in your project.</div>
+</dialog>
+<dialog id="confirmDialog" aria-labelledby="question">
+  <h2 id="question"></h2>
+  <p id="questionDetail"></p>
+  <div class="action-row">
+    <button id="cancelAction">Cancel</button>
+    <button id="confirmAction"></button>
+  </div>
+</dialog>
+<canvas id="printSheet" hidden></canvas>
+<script>
+'use strict';
+(() => {
+// Each pattern is drawn in centimeters. Previews and the plan use the same grain.
+const finishes = [
+  { id: 'oak',     label: 'Oak',       rgb: [220,181,137] },
+  { id: 'walnut',  label: 'Walnut',    rgb: [145,95,65] },
+  { id: 'ash',     label: 'White ash', rgb: [232,215,189] },
+  { id: 'parquet', label: 'Parquet',   rgb: [194,143,93] },
+  { id: 'stone',   label: 'Limestone', rgb: [203,196,181] },
+  { id: 'terrazzo',label: 'Terrazzo',  rgb: [229,224,210] }
+];
+const paints = {
+  Linen: '#F3EFE4', Sand: '#DFCCAF', Blush: '#DEB3A1', Clay: '#BD7152', Ochre: '#C19648', Olive: '#898C63',
+  Mist: '#B9C9C1', Sage: '#8BA38B', Spruce: '#285B53', Harbor: '#7997A8', Ink: '#2E455B', Slate: '#48494C'
+};
+
+function randomSequence(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+const textures = new Map();
+function material(id) {
+  if (textures.has(id)) return textures.get(id);
+  const {rgb} = finishes.find(f => f.id === id);
+  const random = randomSequence(45816);
+  const board = document.createElement('canvas');
+  const ctx = board.getContext('2d');
+  const parquet = id === 'parquet';
+  const rock = id === 'stone' || id === 'terrazzo';
+  const density = parquet ? 4 : 3;
+  const length = rock ? 60 : parquet ? 60 : 160;
+  const width = rock ? 60 : parquet ? 10 : 18;
+  board.width = (rock ? 240 : parquet ? 240 : 480) * density;
+  board.height = (rock || parquet ? 240 : 288) * density;
+  ctx.scale(density, density);
+  const W = board.width / density, H = board.height / density;
+  const tint = amount => 'rgb(' + rgb.map(c => Math.round(c + amount)).join(',') + ')';
+
+  function plank(vertical) {
+    const tone = (random() - .5) * (parquet ? 33 : 23) + (vertical ? -10 : 0);
+    const gradient = ctx.createLinearGradient(0,0,0,width);
+    gradient.addColorStop(0, tint(tone - 5));
+    gradient.addColorStop(.42, tint(tone + 4));
+    gradient.addColorStop(1, tint(tone - random() * 8));
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,length,width);
+    const center = random() * length;
+    const heart = width * (.23 + random() * .54);
+    const bend = random() * 2 - 1;
+    // Long cut fibers, some opening into nested arcs around the heartwood.
+    for (let i=0; i<width * 6; i++) {
+      const y = random() * width;
+      const start = random() * length * 1.65 - length * .82;
+      const end = start + length * (.2 + random() * .9);
+      const shade = random() > .54 ? '255,248,206' : '101,52,21';
+      ctx.strokeStyle = 'rgba(' + shade + ',' + (.015 + random() * .11) + ')';
+      ctx.lineWidth = .08 + random() ** 3 * .58;
+      ctx.beginPath();
+      for (let x=start; x<end; x+=2) {
+        const d = (x - center) / length;
+        const wave = bend * Math.sin(d * 10 + y * .21) * .48 + Math.sin(x * .5 + y) * .075;
+        const spread = (y - heart) * (1 + bend * Math.exp(-d*d*22) * .64);
+        ctx.lineTo(x, heart + spread + wave + random() * .1);
+      }
+      ctx.stroke();
+    }
+    if (!parquet && random() < .72) {
+      for (let k=0; k<11; k++) {
+        const r = .1 + k * .15;
+        ctx.beginPath();
+        ctx.ellipse(center - r, heart, r * (2.1 + r), r * .8, bend * .05, 0, Math.PI * 2);
+        ctx.lineWidth = .25;
+        ctx.strokeStyle = 'rgba(86,42,19,' + (.3 / (k + 1)) + ')';
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#4d260d1c';
+    for (let i=0; i<width*length*.26; i++)
+      ctx.fillRect(random()*length, random()*width, .1 + random()*1.7, .12);
+  }
+
+  function stone() {
+    ctx.fillStyle = tint((random()-.5)*12);
+    ctx.fillRect(0,0,length,width);
+    if (id === 'terrazzo') {
+      const chips = ['#a48675','#928e82','#c4b4a1','#fffdf3','#666960','#d2a684','#f5ede1'];
+      for (let i=0; i<390; i++) {
+        const x=random()*length, y=random()*width, r=.14 + random()**3 * 1.9;
+        ctx.fillStyle=chips[Math.floor(random()*chips.length)];
+        ctx.beginPath();
+        for (let a=0; a<6.28; a+=1.2) {
+          const s=r*(random()*.8+.5);
+          ctx.lineTo(x+Math.cos(a)*s,y+Math.sin(a)*s);
+        }
+        ctx.fill();
+      }
+    } else {
+      for (let i=0; i<700; i++) {
+        ctx.fillStyle=random()>.5 ? '#fff7de0e' : '#61492608';
+        ctx.beginPath();
+        ctx.ellipse(random()*length,random()*width,random()*5,random()*1.7,-.6,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function lay(x,y,vertical=false) {
+    ctx.save();
+    ctx.translate(x,y);
+    if (vertical) { ctx.translate(width,0); ctx.rotate(Math.PI/2) }
+    ctx.beginPath();
+    ctx.rect(0,0,length,width);
+    ctx.clip();
+    if (rock) stone();
+    else plank(vertical);
+    ctx.lineWidth=rock ? .68 : .43;
+    ctx.strokeStyle=rock ? '#827e7059' : '#47250678';
+    ctx.strokeRect(0,0,length,width);
+    ctx.fillStyle='#fffbdf58';
+    ctx.fillRect(.23,.23,length,.23);
+    ctx.fillRect(.23,.23,.23,width);
+    ctx.restore();
+  }
+
+  for (let y=parquet ? -length : 0; y<H; y+=width) {
+    const offset=rock ? 0 : parquet ? y % (length*2) : (y/width*57 + random()*27) % length;
+    for (let x=-offset; x<W; x+=length * (parquet ? 2 : 1)) {
+      lay(x,y);
+      if (parquet) lay(x+length,y,true);
+    }
+  }
+  const pixels=ctx.getImageData(0,0,board.width,board.height);
+  for (let i=0; i<pixels.data.length; i+=4) {
+    const grain=(random()-.5)*(rock ? 17 : 10);
+    for (let channel=0; channel<3; channel++) pixels.data[i+channel]+=grain;
+  }
+  ctx.putImageData(pixels,0,0);
+  const texture={board, density, angle: parquet ? 45 : 0};
+  textures.set(id, texture);
+  return texture;
+}
+
+function finishPattern(ctx, id, pixelsPerCm) {
+  const {board, density, angle}=material(id);
+  const pattern=ctx.createPattern(board,'repeat');
+  pattern.setTransform(new DOMMatrix().rotate(angle).scale(pixelsPerCm/density));
+  return pattern;
+}
+
+const canvas = document.getElementById('plan');
+const pen = canvas.getContext('2d');
+const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
+let frame;
+
+function measurePlan(w,h) {
+  const small = w < 640;
+  const top = window.innerWidth<=630 ? 36 : 0;
+  const tools = small ? 62 : 92;
+  const margin = small ? 11 : 27;
+  const dim = small ? 31 : 48;
+  const border = 14; // Wall thickness in centimeters
+  const factor = Math.min((w-2*margin-dim)/(design.width+2*border),
+                          (h-top-tools-margin-dim)/(design.depth+2*border));
+  const scale = Math.max(.02,factor) * ui.zoom/100;
+  const wall = Math.max(4,border*scale);
+  const width = design.width * scale, depth = design.depth * scale;
+  const centerX = w/2 + Math.min(dim/2, Math.max(0,(width+2*wall+dim*2+margin*2-w)/2));
+  const centerY = (h + top - tools + dim + margin)/2;
+  const limitX = ui.zoom>100 ? Math.max(0,(width+2*wall+2*dim+2*margin-w)/2) : 0;
+  const limitY = ui.zoom>100 ? Math.max(0,(depth+2*wall+dim+margin+tools+top-h)/2) : 0;
+  ui.panX=clamp(ui.panX,-limitX,limitX);
+  ui.panY=clamp(ui.panY,-limitY,limitY);
+  return { w,h, small, scale,wall,width,depth,dim,
+    left:centerX - width/2 + ui.panX, top:centerY - depth/2 + ui.panY, limitX,limitY };
+}
+
+function drawGrid(ctx,f,inside) {
+  if (!ui.grid) return;
+  let gap = f.scale * (ui.feet ? 30.48 : 25);
+  while (gap<12) gap*=2;
+  const xStart = inside ? f.left : f.left - Math.ceil(f.left/gap)*gap;
+  const yStart = inside ? f.top : f.top - Math.ceil(f.top/gap)*gap;
+  const endX = inside ? f.left+f.width : f.w;
+  const endY = inside ? f.top+f.depth : f.h;
+  ctx.fillStyle=inside ? '#4c331837' : '#55776d42';
+  ctx.beginPath();
+  const r = f.small ? .8 : 1;
+  for (let x=xStart; x<endX; x+=gap) {
+    for (let y=yStart; y<endY; y+=gap) {
+      ctx.moveTo(x+r,y);
+      ctx.arc(x,y,r,0,Math.PI*2);
+    }
+  }
+  ctx.fill();
+}
+
+function drawRoom(ctx,f) {
+  const {left:x,top:y,width:w,depth:h,wall:t}=f;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.save();
+  ctx.fillStyle = design.wall;
+  ctx.shadowOffsetY=9;
+  ctx.shadowOffsetX=4;
+  ctx.shadowColor='#182b2840';
+  ctx.shadowBlur=22;
+  ctx.fillRect(-t,-t,w+2*t,h+2*t);
+  ctx.shadowOffsetY=2;
+  ctx.shadowBlur=5;
+  ctx.fillRect(-t,-t,w+2*t,h+2*t);
+  ctx.restore();
+
+  // Mitered wall caps with a fine ink edge and light on the upper faces.
+  ctx.strokeStyle='#24342fd9';
+  ctx.lineWidth=1.6;
+  ctx.strokeRect(-t,-t,w+2*t,h+2*t);
+  ctx.lineWidth=1;
+  ctx.strokeStyle='#fffff657';
+  ctx.strokeRect(1.4-t,1.4-t,w+2*t-2.8,h+2*t-2.8);
+  ctx.fillStyle='#fffae815';
+  ctx.beginPath();
+  ctx.moveTo(-t,-t); ctx.lineTo(w+t,-t); ctx.lineTo(w,0);
+  ctx.lineTo(0,0); ctx.lineTo(0,h); ctx.lineTo(-t,h+t);
+  ctx.fill();
+  ctx.strokeStyle='#192e2a66';
+  for (const [a,b] of [[0,0],[w,0],[0,h],[w,h]]) {
+    ctx.beginPath(); ctx.moveTo(a,b); ctx.lineTo(a+(a?t:-t),b+(b?t:-t)); ctx.stroke();
+  }
+  ctx.fillStyle=finishPattern(ctx,design.floor,f.scale);
+  ctx.fillRect(0,0,w,h);
+  const sun=ctx.createLinearGradient(0,0,w*.7,h);
+  sun.addColorStop(0,'#fffae93d');
+  sun.addColorStop(.58,'#ffe8c413');
+  sun.addColorStop(1,'#69371010');
+  ctx.fillStyle=sun;
+  ctx.fillRect(0,0,w,h);
+
+  // Recessed floor with soft ambient occlusion extending from the wall.
+  const shade=(a,b,c,d,opacity) => {
+    const g=ctx.createLinearGradient(a,b,c,d);
+    g.addColorStop(0,'rgba(39,23,9,'+opacity+')');
+    g.addColorStop(.18,'rgba(39,23,9,'+opacity*.47+')');
+    g.addColorStop(1,'rgba(39,23,9,0)');
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,w,h);
+  };
+  shade(0,0,t*1.65,0,.26);
+  shade(0,0,0,t*1.9,.34);
+  shade(w,0,w-t*.66,0,.16);
+  shade(0,h,0,h-t*.75,.19);
+  ctx.strokeStyle='#15231eab';
+  ctx.lineWidth=1.3;
+  ctx.strokeRect(0,0,w,h);
+  ctx.strokeStyle='#fffeec80';
+  ctx.lineWidth=1.5;
+  ctx.strokeRect(-1.5,-1.5,w+3,h+3);
+  ctx.restore();
+  drawGrid(ctx,f,true);
+}
+
+function drawRoomLabel(ctx,f) {
+  const x=f.left+f.width/2, y=f.top+f.depth/2;
+  const size=clamp(Math.min(f.width/9,f.depth/5),12,f.small?20:29);
+  ctx.save();
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillStyle=design.floor==='walnut' ? '#fffefa' : '#302a20';
+  ctx.shadowColor=design.floor==='walnut' ? '#2c1a09cc' : '#fff5dbd9';
+  ctx.shadowBlur=5;
+  ctx.font='600 '+size+'px "Segoe UI", sans-serif';
+  ctx.letterSpacing='-.6px';
+  let name=design.name;
+  while (name.length>2 && ctx.measureText(name).width>f.width-16) name=name.slice(0,-2)+'…';
+  ctx.fillText(name,x,y-size*.5);
+  ctx.font='500 '+Math.round(size*.72)+'px "Segoe UI", sans-serif';
+  ctx.letterSpacing='0px';
+  ctx.fillText(areaText(),x,y+size*.74);
+  ctx.restore();
+}
+
+function drawMeasurements(ctx,f) {
+  const {left,top,width,depth,wall,dim,small}=f;
+  const offset=small ? 21 : 32;
+  function line(vertical,length,label) {
+    ctx.save();
+    if (vertical) {
+      ctx.translate(left-wall-offset,top+depth);
+      ctx.rotate(-Math.PI/2);
+    } else ctx.translate(left,top-wall-offset);
+    ctx.strokeStyle='#49625c';
+    ctx.fillStyle='#1f3b35';
+    ctx.lineWidth=1.25;
+    ctx.font='600 '+(small?14:18)+'px "Segoe UI", sans-serif';
+    const gap=ctx.measureText(label).width/2+(small?7:13);
+    const mid=length/2;
+    const sign=vertical?-1:1;
+    ctx.beginPath();
+    for (const x of [0,length]) {
+      ctx.moveTo(x,-sign*8);
+      ctx.lineTo(x,sign*(offset-5));
+      ctx.moveTo(x-4.5,4.5);
+      ctx.lineTo(x+4.5,-4.5);
+    }
+    ctx.moveTo(-5,0);
+    ctx.lineTo(Math.max(0,mid-gap),0);
+    ctx.moveTo(Math.min(length,mid+gap),0);
+    ctx.lineTo(length+5,0);
+    ctx.stroke();
+    ctx.fillStyle=f.background||'#f0f3f0';
+    ctx.fillRect(mid-gap+1,-dim*.31,gap*2-2,dim*.62);
+    ctx.fillStyle='#203d37';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(label,mid,-1);
+    ctx.restore();
+  }
+  line(false,width,formatLength(design.width));
+  line(true,depth,formatLength(design.depth));
+}
+
+function drawPlan() {
+  const problems=updateChecks();
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if (!w || !h) return;
+  const ratio=Math.min(2,window.devicePixelRatio || 1);
+  if (canvas.width!==Math.round(w*ratio)) canvas.width=Math.round(w*ratio);
+  if (canvas.height!==Math.round(h*ratio)) canvas.height=Math.round(h*ratio);
+  pen.setTransform(ratio,0,0,ratio,0,0);
+  pen.clearRect(0,0,w,h);
+  if(ui.three) return drawDollhouse(pen,w,h);
+  frame=measurePlan(w,h);
+  drawGrid(pen,frame,false);
+  drawRoom(pen,frame);
+  drawOpenings(pen,frame);
+  if (design.items.length) drawItems(pen,frame);
+  else drawRoomLabel(pen,frame);
+  drawChecks(pen,frame,problems);
+  drawMeasurements(pen,frame);
+  canvas.setAttribute('aria-label',design.name+', '+formatLength(design.width)+' by '+formatLength(design.depth)+', '+areaText());
+  canvas.style.cursor=frame.limitX || frame.limitY ? 'grab':'default';
+  const unit=ui.feet?30.48:100;
+  const values=ui.feet?[.25,.5,1,2,3,5,10,20,50]:[.1,.2,.5,1,2,5,10];
+  const step=values.filter(n=>n*unit*frame.scale <= (frame.small?76:168)).pop() || values[0];
+  $('scaleText').textContent=step+(ui.feet?' ft':' m');
+  $('scale').lastElementChild.style.width=step*unit*frame.scale+'px';
+  $('scale').classList.toggle('on-floor',ui.zoom>100);
+  $('zoomLevel').textContent=ui.zoom+'%';
+  $('zoomOut').disabled=ui.zoom<=50;
+  $('zoomIn').disabled=ui.zoom>=250;
+}
+
+function zoomTo(value) {
+  if(ui.three) {
+    ui.camera.zoom=clamp(value,50,250);
+    drawPlan();
+    return;
+  }
+  ui.zoom=clamp(value,50,250);
+  if (ui.zoom<=100) ui.panX=ui.panY=0;
+  drawPlan();
+}
+
+let pan=null;
+canvas.addEventListener('pointerdown', e=>{
+  if(ui.three) return;
+  if (e.button!==0 || !frame || beginOpeningDrag(e) || beginItemDrag(e)) return;
+  if (ui.opening || ui.item || ui.catalog) selectItem(null);
+  if (!(frame.limitX || frame.limitY)) return;
+  pan={id:e.pointerId,x:e.clientX-ui.panX,y:e.clientY-ui.panY};
+  if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
+  canvas.style.cursor='grabbing';
+});
+window.addEventListener('pointermove', e=>{
+  if (!pan || pan.id!==e.pointerId) return;
+  ui.panX=e.clientX-pan.x;
+  ui.panY=e.clientY-pan.y;
+  drawPlan();
+  canvas.style.cursor='grabbing';
+});
+for (const event of ['pointerup','pointercancel']) window.addEventListener(event, e=>{
+  if (pan?.id!==e.pointerId) return;
+  pan=null;
+  drawPlan();
+});
+
+// The offset is measured from the left (horizontal walls) or top (vertical walls).
+const wallNames=['top','right','bottom','left'];
+const horizontal=wall=>wall==='top' || wall==='bottom';
+const wallLength=(wall,room=design)=>horizontal(wall)?room.width:room.depth;
+const acrossRoom=(wall,room=design)=>horizontal(wall)?room.depth:room.width;
+const minWidth=type=>type==='door'?50:30;
+const jamb=6; // solid wall retained between adjacent frames, in cm
+const selectedOpening=()=>design.openings.find(o=>o.id===ui.opening);
+const titleCase=s=>s[0].toUpperCase()+s.slice(1);
+const openingName=o=>titleCase(o.type)+' '+o.id.split('-').pop();
+const wallOpenings=(wall,room)=>room.openings.filter(o=>o.wall===wall).sort((a,b)=>a.offset-b.offset);
+let openingDrag=null;
+
+function freeSpans(wall,except,room=design) {
+  const spans=[];
+  let start=0;
+  for (const o of wallOpenings(wall,room)) {
+    if (o.id===except) continue;
+    if (o.offset-jamb>start) spans.push([start,rounded(o.offset-jamb)]);
+    start=rounded(o.offset+o.width+jamb);
+  }
+  if (start<wallLength(wall,room)) spans.push([start,wallLength(wall,room)]);
+  return spans;
+}
+function currentSpan(o,room=design) {
+  return freeSpans(o.wall,o.id,room).find(([a,b])=>o.offset>=a && o.offset<b);
+}
+function widthLimit(o,room=design) {
+  return o.type==='door' ? acrossRoom(o.wall,room) : Infinity;
+}
+function placeOpening(o,wall,desired,room=design) {
+  const next={...o,wall};
+  if (o.width>widthLimit(next,room)) return null;
+  let best=null, distance=Infinity;
+  for (const [a,b] of freeSpans(wall,o.id,room)) {
+    if (rounded(b-a)<o.width) continue;
+    const offset=clamp(rounded(desired),a,rounded(b-o.width));
+    if (Math.abs(offset-desired)<distance) {
+      best={...next,offset};
+      distance=Math.abs(offset-desired);
+    }
+  }
+  return best;
+}
+
+// On a smaller room, move frames only as far as necessary, keeping their widths.
+function roomMinimum(key) {
+  let min=limits[0];
+  for (const i of design.items) min=Math.max(min,Math.min(design[key],footprint(i)[key]));
+  for (const wall of wallNames) {
+    const onWall=wallOpenings(wall,design);
+    if (horizontal(wall)===(key==='width')) {
+      min=Math.max(min,onWall.reduce((n,o)=>n+o.width+jamb,-jamb));
+    } else for (const o of onWall) if (o.type==='door') min=Math.max(min,o.width);
+  }
+  return rounded(min);
+}
+function resizeRoom(key,length,base) {
+  const openings=clone(base.openings);
+  const next={...base,[key]:length,openings};
+  for (const wall of wallNames) {
+    if (horizontal(wall)!==(key==='width')) continue;
+    let end=length;
+    for (const o of wallOpenings(wall,next).reverse()) {
+      o.offset=Math.min(o.offset,rounded(end-o.width));
+      end=rounded(o.offset-jamb);
+    }
+  }
+  return {[key]:length,openings,items:base.items.map(i=>keepInside(i,next) || i)};
+}
+function openingId(type,room=design) {
+  let n=1;
+  while (room.openings.some(o=>o.id===type+'-'+n)) n++;
+  return type+'-'+n;
+}
+function validateOpenings(room) {
+  const source=room.openings;
+  room.openings=[];
+  for (const o of source) {
+    if (!o || !wallNames.includes(o.wall) || !['door','window'].includes(o.type) ||
+        !Number.isFinite(o.width) || o.width<minWidth(o.type) || !Number.isFinite(o.offset)) continue;
+    const validId=new RegExp('^'+o.type+'-[1-9][0-9]*$').test(o.id) && !room.openings.some(p=>p.id===o.id);
+    const id=validId?o.id:openingId(o.type,room);
+    const next=placeOpening({...o,id,flipped:!!o.flipped},o.wall,o.offset,room);
+    if (next) room.openings.push(next);
+  }
+}
+
+function showNotice(text) {
+  $('notice').textContent=text;
+  $('notice').hidden=!text;
+}
+function selectOpening(id) {
+  finishEdit();
+  showItems(null);
+  ui.opening=id;
+  render();
+  document.querySelector('main').scrollTop=$('inspector').scrollTop=0;
+}
+function setOpening(next) {
+  return {openings:design.openings.map(o=>o.id===next.id?next:o)};
+}
+function addOpening(type) {
+  finishEdit();
+  const door=type==='door';
+  const walls=door?['bottom','left','right','top']:['top','right','left','bottom'];
+  const normal=door?90:220;
+  const id=openingId(type);
+  // Try full size first. Use a smaller gap only if no wall has enough space.
+  for (const width of [normal,...walls.flatMap(wall=>freeSpans(wall).map(([a,b])=>
+    Math.min(normal,rounded(b-a),door?acrossRoom(wall):Infinity))).sort((a,b)=>b-a)]) {
+    if (width<minWidth(type)) break;
+    for (const wall of walls) {
+      const o={id,type,wall,width,offset:0,flipped:false};
+      const next=placeOpening(o,wall,door?45:(wallLength(wall)-width)/2);
+      if (!next) continue;
+      showItems(null);
+      ui.opening=id;
+      change({openings:[...design.openings,next]});
+      document.querySelector('main').scrollTop=$('inspector').scrollTop=0;
+      return;
+    }
+  }
+  showNotice('No free wall space for another '+type+'.');
+}
+function moveOpening(wall,center=false) {
+  finishEdit();
+  const o=selectedOpening();
+  if (!o) return;
+  const offset=center?(wallLength(wall)-o.width)/2:o.offset;
+  const next=placeOpening(o,wall,offset);
+  if (!next) return showNotice('This opening won’t fit on the '+wall+' wall.');
+  if (center && Math.abs(next.offset-offset)>.001) return showNotice('Another opening blocks the center.');
+  change(setOpening(next));
+}
+function openingRange(o,field,room=design) {
+  const [a,b]=currentSpan(o,room);
+  if (field==='openingWidth') return [minWidth(o.type),Math.min(rounded(b-a),widthLimit(o,room))];
+  return [a,rounded(b-o.width)];
+}
+function openingFieldValue(o,field) {
+  return field==='openingWidth'?o.width:o.offset;
+}
+function editOpening(field,cm,base) {
+  const o=base.openings.find(o=>o.id===ui.opening);
+  if (!o) return null;
+  const [lo,hi]=openingRange(o,field,base);
+  if (cm<lo || cm>hi) return null;
+  if (field==='openingWidth') {
+    const [,end]=currentSpan(o,base);
+    return setOpening({...o,width:cm,offset:Math.min(o.offset,rounded(end-cm))});
+  }
+  return setOpening({...o,offset:cm});
+}
+function deleteOpening() {
+  finishEdit();
+  const o=selectedOpening();
+  if (!o) return;
+  const openings=design.openings.filter(other=>other.id!==o.id);
+  ui.opening=openings.at(-1)?.id ?? null;
+  change({openings});
+}
+
+function updateOpeningControls() {
+  const active=selectedOpening();
+  if (!active) ui.opening=null;
+  $('roomPanel').hidden=!!active;
+  $('openingPanel').hidden=!active;
+  $('room').setAttribute('aria-pressed',String(!active));
+  $('inspector').setAttribute('aria-label',active?'Opening settings':'Room settings');
+  const list=$('openings'), targets=$('openingTargets');
+  const ids=new Set(design.openings.map(o=>o.id));
+  for (const group of [list,targets]) {
+    for (const b of [...group.children]) if (!ids.has(b.dataset.id)) b.remove();
+  }
+  for (const o of design.openings) {
+    let b=$('select-'+o.id), hit=$('opening-'+o.id);
+    if (!b) {
+      b=document.createElement('button');
+      b.id='select-'+o.id;
+      b.dataset.id=o.id;
+      b.innerHTML='<i data-icon="'+o.type+'"></i><span></span><small></small>';
+      installIcons(b);
+      b.onclick=()=>selectOpening(o.id);
+      list.append(b);
+      hit=document.createElement('button');
+      hit.id='opening-'+o.id;
+      hit.dataset.id=o.id;
+      hit.onclick=e=>{ if (!e.detail) selectOpening(o.id) };
+      hit.onpointerdown=beginOpeningDrag;
+      targets.append(hit);
+    }
+    const label=openingName(o);
+    b.querySelector('span').textContent=label;
+    b.querySelector('small').textContent=titleCase(o.wall)+' wall';
+    b.setAttribute('aria-pressed',String(o===active));
+    hit.setAttribute('aria-label',label+', '+o.wall+' wall, '+formatLength(o.width));
+    hit.setAttribute('aria-pressed',String(o===active));
+  }
+  if (!active) return;
+  const row=$('select-'+active.id);
+  const rowY=row.getBoundingClientRect().top-list.getBoundingClientRect().top;
+  if (rowY<0) list.scrollTop+=rowY;
+  else if (rowY+row.offsetHeight>list.clientHeight) list.scrollTop+=rowY+row.offsetHeight-list.clientHeight;
+  $('openingCount').textContent=design.openings.length;
+  $('openingTitle').textContent=openingName(active);
+  $('offsetLabel').textContent=horizontal(active.wall)?'From left':'From top';
+  $('remainingLabel').textContent=horizontal(active.wall)?'To right wall':'To bottom wall';
+  $('remaining').textContent=formatLength(rounded(wallLength(active.wall)-active.offset-active.width));
+  for (const field of ['openingWidth','openingOffset']) {
+    const input=$(field), value=openingFieldValue(active,field);
+    const [lo,hi]=openingRange(active,field);
+    if (editing?.id!==field) input.value=fixed(value);
+    input.title='Enter '+formatLength(lo)+' to '+formatLength(hi);
+    input.style.width=Math.max(3.6,input.value.length-.3)+'ch';
+    $(field+'Minus').disabled=value<=lo;
+    $(field+'Plus').disabled=value>=hi;
+  }
+  for (const button of $('walls').children) {
+    button.setAttribute('aria-pressed',String(button.dataset.wall===active.wall));
+  }
+  $('flipDoor').hidden=active.type!=='door';
+  $('flipDoor').setAttribute('aria-pressed',String(active.flipped));
+}
+function bindOpenings() {
+  $('room').onclick=()=>selectOpening(null);
+  $('addDoor').onclick=()=>addOpening('door');
+  $('addWindow').onclick=()=>addOpening('window');
+  $('deleteOpening').onclick=deleteOpening;
+  $('centerOpening').onclick=()=>moveOpening(selectedOpening().wall,true);
+  $('flipDoor').onclick=()=>{
+    const o=selectedOpening();
+    if (o?.type==='door') change(setOpening({...o,flipped:!o.flipped}));
+  };
+  for (const b of $('walls').children) b.onclick=()=>moveOpening(b.dataset.wall);
+  for (const event of ['pointerdown','keydown','input','click']) {
+    document.addEventListener(event,()=>showNotice(''),true);
+  }
+  window.addEventListener('keydown',e=>{
+    if (ui.three || e.target instanceof HTMLInputElement || e.altKey || e.ctrlKey || e.metaKey || !selectedOpening()) return;
+    if (e.key==='Escape') selectOpening(null);
+    if (e.key==='Delete') deleteOpening();
+  });
+}
+
+// The local X axis follows the wall. Positive Y always points into the room.
+function openingFrame(o,f) {
+  const horizontalWall=horizontal(o.wall);
+  const x=f.left+(horizontalWall?o.offset*f.scale:o.wall==='right'?f.width:0);
+  const y=f.top+(!horizontalWall?o.offset*f.scale:o.wall==='bottom'?f.depth:0);
+  const sign=o.wall==='top'||o.wall==='left'?1:-1;
+  return {x,y,sign,horizontalWall,length:o.width*f.scale};
+}
+
+function drawWindowLight(ctx,len,t) {
+  const reach=t*6;
+  ctx.save();
+  ctx.shadowBlur=t*.55;
+  ctx.shadowColor='#fffceb91';
+  const glow=ctx.createLinearGradient(0,0,t,reach);
+  glow.addColorStop(0,'#fffada8c');
+  glow.addColorStop(.55,'#fff6d729');
+  glow.addColorStop(1,'#fffae600');
+  ctx.fillStyle=glow;
+  for (let i=0;i<2;i++) {
+    const a=len*i/2+2, b=len*(i+1)/2-2;
+    ctx.beginPath(); ctx.moveTo(a,0); ctx.lineTo(b,0);
+    ctx.lineTo(b+t*1.6,reach); ctx.lineTo(a+t*1.6,reach); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawWindow(ctx,len,t) {
+  ctx.fillStyle='#fffcf0';
+  ctx.strokeStyle='#344d4a';
+  ctx.lineWidth=1.3;
+  ctx.fillRect(0,-t,len,t);
+  ctx.strokeRect(0,-t,len,t);
+  const glass=ctx.createLinearGradient(0,-t*.8,0,-t*.2);
+  glass.addColorStop(0,'#75b2c4');
+  glass.addColorStop(.48,'#d7f4ff');
+  glass.addColorStop(1,'#9bceda');
+  const count=clamp(Math.round(len/(t*8)),1,8);
+  const mullion=Math.min(len*.07,t*.18);
+  for (let i=0;i<count;i++) {
+    const x=i*len/count+mullion, w=len/count-2*mullion;
+    ctx.fillStyle=glass;
+    ctx.fillRect(x,-t*.8,w,t*.6);
+    ctx.strokeStyle='#376a74';
+    ctx.lineWidth=1.1;
+    ctx.strokeRect(x,-t*.8,w,t*.6);
+    ctx.fillStyle='#ffffffad';
+    for (const pos of [.32,.39]) {
+      const px=x+w*pos;
+      ctx.beginPath(); ctx.moveTo(px,-t*.24); ctx.lineTo(px+t*.4,-t*.76);
+      ctx.lineTo(px+t*.58,-t*.76); ctx.lineTo(px+t*.18,-t*.24); ctx.fill();
+    }
+  }
+}
+
+function drawDoor(ctx,len,t,flipped,selected) {
+  ctx.save();
+  if (flipped) { ctx.translate(len,0); ctx.scale(-1,1) }
+  const thick=Math.min(t*.29,len*.12);
+  ctx.fillStyle='#f0f3f0';
+  ctx.fillRect(0,-t-1,len,t+1);
+  ctx.fillStyle='#fbf6ea';
+  ctx.strokeStyle='#433b32';
+  ctx.lineWidth=1.2;
+  for (const x of [0,len-thick*.6]) {
+    ctx.fillRect(x,-t,thick*.6,t);
+    ctx.strokeRect(x,-t,thick*.6,t);
+  }
+  // The door leaf and quarter-circle sweep share the same hinge and radius.
+  ctx.beginPath();
+  ctx.moveTo(0,0); ctx.arc(0,0,len,0,Math.PI/2); ctx.closePath();
+  ctx.fillStyle=selected?'#fff9e449':'#fff9e430';
+  ctx.fill();
+  ctx.beginPath(); ctx.arc(0,0,len,0,Math.PI/2);
+  ctx.strokeStyle='#fff9e3ac'; ctx.lineWidth=3.2; ctx.stroke();
+  ctx.lineWidth=1.8;
+  ctx.strokeStyle=selected?'#0c655b':'#544431';
+  ctx.setLineDash([6,4]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.shadowBlur=5;
+  ctx.shadowColor='#38261157';
+  ctx.fillStyle='#fffbed'; ctx.fillRect(0,0,thick,len);
+  ctx.shadowBlur=0;
+  ctx.strokeStyle='#4c4438'; ctx.lineWidth=1.4;
+  ctx.strokeRect(0,0,thick,len);
+  ctx.fillStyle='#bc8b47';
+  ctx.beginPath(); ctx.arc(thick,len*.9,Math.max(1.7,t*.12),0,Math.PI*2);
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawOpeningSelection(ctx,len,t,o,f) {
+  ctx.strokeStyle='#057469';
+  ctx.lineWidth=2.4;
+  ctx.strokeRect(0,-t-1,len,t+2);
+  for (const x of [0,len]) {
+    ctx.fillStyle='#fffef9';
+    ctx.beginPath();ctx.arc(x,-t/2,f.small?5:6.5,0,2*Math.PI);
+    ctx.fill();ctx.stroke();
+  }
+  // Draw the label upright regardless of the orientation of its wall.
+  const text=formatLength(o.width), size=f.small?12:15;
+  ctx.font='600 '+size+'px "Segoe UI", sans-serif';
+  const w=ctx.measureText(text).width+18, h=size+12;
+  if (w>len+8 || t<6) return;
+  ctx.translate(len/2,h/2+10);
+  if (o.wall==='right') ctx.rotate(-Math.PI);
+  if (o.wall==='left' || o.wall==='bottom') ctx.scale(1,-1);
+  ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,7);
+  ctx.fillStyle='#075a51';ctx.fill();
+  ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(text,0,-.8);
+}
+
+function drawOpenings(ctx,f) {
+  const ordered=[...design.openings].sort((a,b)=>(a.id===ui.opening)-(b.id===ui.opening));
+  for (const o of ordered) {
+    const {x,y,horizontalWall,sign,length}=openingFrame(o,f);
+    const t=f.wall, selected=o.id===ui.opening;
+    const target=ctx===pen && $('opening-'+o.id);
+    if (target) {
+      const thickness=Math.max(26,t+8);
+      Object.assign(target.style,{
+        left:(horizontalWall?x:x-sign*t/2-thickness/2)+'px',
+        top:(horizontalWall?y-sign*t/2-thickness/2:y)+'px',
+        width:(horizontalWall?length:thickness)+'px',height:(horizontalWall?thickness:length)+'px'
+      });
+    }
+    ctx.save();
+    ctx.beginPath();ctx.rect(f.left,f.top,f.width,f.depth);
+    if (o.type==='window') {
+      ctx.save();
+      ctx.clip();
+      ctx.transform(...(horizontalWall?[1,0,0,sign,x,y]:[0,1,sign,0,x,y]));
+      drawWindowLight(ctx,length,t);
+      ctx.restore();
+    }
+    ctx.transform(...(horizontalWall?[1,0,0,sign,x,y]:[0,1,sign,0,x,y]));
+    if (o.type==='door') drawDoor(ctx,length,t,o.flipped,selected);
+    else drawWindow(ctx,length,t);
+    if (selected) drawOpeningSelection(ctx,length,t,o,f);
+    ctx.restore();
+  }
+}
+
+function planPoint(e) {
+  const box=canvas.getBoundingClientRect();
+  return {x:e.clientX-box.left,y:e.clientY-box.top};
+}
+function openingAt(point,targetId) {
+  const sorted=[...design.openings].reverse().sort((a,b)=>(b.id===ui.opening)-(a.id===ui.opening));
+  for (const o of sorted) {
+    const {x,y,sign,horizontalWall,length}=openingFrame(o,frame);
+    const u=horizontalWall?point.x-x:point.y-y;
+    const v=(horizontalWall?point.y-y:point.x-x)*sign;
+    const handle=Math.min(length/3,frame.small?12:10);
+    if (Math.abs(v+frame.wall/2)<=Math.max(14,frame.wall/2+6)) {
+      if (o.id===ui.opening && Math.abs(u)<=handle) return {o,part:'start'};
+      if (o.id===ui.opening && Math.abs(u-length)<=handle) return {o,part:'end'};
+      if (u>=0 && u<=length && (!targetId || targetId===o.id)) return {o,part:'move'};
+    }
+    if (targetId) continue;
+    if (o.type==='door' && v>=0 && v<=length && Math.abs(u-(o.flipped?length:0))<10)
+      return {o,part:'move'};
+    if (o.id===ui.opening && v>=8 && v<40 && Math.abs(u-length/2)<Math.min(40,length/2))
+      return {o,part:'move'};
+  }
+}
+function beginOpeningDrag(e) {
+  if (e.button!==0 || !frame || openingDrag) return false;
+  const point=planPoint(e);
+  const hit=openingAt(point,e.target.dataset.id);
+  if (!hit) return false;
+  e.preventDefault();
+  finishEdit();
+  const {o,part}=hit;
+  const rect=openingFrame(o,frame);
+  const fraction=clamp((rect.horizontalWall?point.x-rect.x:point.y-rect.y)/rect.length,0,1);
+  openingDrag={id:e.pointerId,part,o,point,fraction,before:clone(design)};
+  showItems(null);
+  ui.opening=o.id;
+  render();
+  if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
+  return true;
+}
+
+function dragOpening(e) {
+  if(ui.three) return;
+  const point=planPoint(e);
+  if (!openingDrag) {
+    if (e.target!==canvas && e.target.parentNode!==$('openingTargets')) return;
+    const hit=openingAt(point,e.target.dataset?.id);
+    e.target.style.cursor=hit ? hit.part==='move'?'grab':horizontal(hit.o.wall)?'ew-resize':'ns-resize'
+        :frame.limitX||frame.limitY?'grab':'default';
+    return;
+  }
+  const d=openingDrag;
+  if (d.id!==e.pointerId) return;
+  const {o,part,before}=d;
+  const dx=point.x-d.point.x,dy=point.y-d.point.y;
+  if (Math.hypot(dx,dy)<2 && !d.moved) return;
+  d.moved=true;
+  const delta=Math.round((horizontal(o.wall)?dx:dy)/frame.scale);
+  const [a,b]=currentSpan(o,before);
+  const end=rounded(o.offset+o.width);
+  let next={...o};
+  if (part==='start') {
+    next.offset=clamp(rounded(o.offset+delta),Math.max(a,rounded(end-widthLimit(o))),rounded(end-minWidth(o.type)));
+    next.width=rounded(end-next.offset);
+  } else if (part==='end') {
+    next.width=clamp(rounded(o.width+delta),minWidth(o.type),Math.min(rounded(b-o.offset),widthLimit(o)));
+  } else {
+    const x=point.x-frame.left,y=point.y-frame.top;
+    const distances={left:Math.abs(x),right:Math.abs(x-frame.width),top:Math.abs(y),bottom:Math.abs(y-frame.depth)};
+    const near=wallNames.reduce((best,w)=>distances[w]<distances[best]?w:best,o.wall);
+    if (near!==o.wall && distances[near]+12<distances[o.wall] && distances[near]<frame.wall+32) {
+      const desired=Math.round((horizontal(near)?x:y)/frame.scale-d.fraction*o.width);
+      next=placeOpening(o,near,desired,before);
+      if (!next) return;
+    } else {
+      next.offset=clamp(rounded(o.offset+delta),a,rounded(b-o.width));
+    }
+  }
+  Object.assign(design,setOpening(next));
+  render();
+  canvas.style.cursor=part==='move'?'grabbing':horizontal(o.wall)?'ew-resize':'ns-resize';
+}
+window.addEventListener('pointermove',dragOpening);
+for (const event of ['pointerup','pointercancel']) window.addEventListener(event,e=>{
+  if (openingDrag?.id!==e.pointerId) return;
+  const {before}=openingDrag;
+  openingDrag=null;
+  if (event==='pointercancel') design=before;
+  else checkpoint(before);
+  render();
+});
+
+// Nominal dimensions are centimeters. Each drawing uses its own local footprint.
+const catalog={
+  sofa:     ['Sofa',222,94,82,'#819A7D'],
+  chair:    ['Armchair',88,92,86,'#C77A55'],
+  coffee:   ['Coffee table',119,62,42,'#C28C58'],
+  rug:      ['Woven rug',306,242,1.5,'#E7D7B9'],
+  lamp:     ['Floor lamp',38,38,151,'#F0D8A7'],
+  plant:    ['Plant',64,64,108,'#B96747'],
+  side:     ['Side table',50,50,53,'#9D6741'],
+  storage:  ['Sideboard',178,46,74,'#C28C58'],
+  desk:     ['Desk',130,65,75,'#CEAA77'],
+  bed:      ['Bed',166,210,97,'#7997A8'],
+  dining:   ['Dining table',165,92,75,'#BB8553'],
+  seat:     ['Dining chair',47,50,85,'#859B80']
+};
+const fabricColors={
+  Ivory:'#F3EEE1', Oat:'#E7D7B9', Honey:'#DAA04E', Clay:'#C77A55', Rose:'#B16D6B', Oak:'#C28C58',
+  Sage:'#819A7D', Forest:'#285B53', Lake:'#7997A8', Ink:'#2E455B', Walnut:'#9D6741', Coal:'#44484B'
+};
+const artCache=new Map();
+function shade(hex,k) {
+  const base=parseInt(hex.slice(1),16);
+  const channel=n=>Math.round(n+(k>0?255-n:n)*k).toString(16).padStart(2,'0');
+  return '#'+[base>>16,base>>8&255,base&255].map(channel).join('');
+}
+
+function pieceArt(type,color) {
+  const key=type+color;
+  if (artCache.has(key)) return artCache.get(key);
+  const [,w,h]=catalog[type];
+  const art=document.createElement('canvas');
+  const ratio=Math.min(5,Math.max(3,340/Math.max(w,h)));
+  art.width=Math.round(w*ratio); art.height=Math.round(h*ratio);
+  const c=art.getContext('2d',{willReadFrequently:true});
+  c.scale(art.width/w,art.height/h);
+  const rand=randomSequence(210);
+  function paint(fill,line,stroke=.65) {
+    if (fill) { c.fillStyle=fill; c.fill() }
+    if (line) { c.lineWidth=stroke; c.strokeStyle=line; c.stroke() }
+  }
+  function box(x,y,a,b,r,fill,line,stroke) {
+    c.beginPath(); c.roundRect(x,y,a,b,r); paint(fill,line,stroke);
+  }
+  function disc(x,y,r,fill,line,stroke) {
+    c.beginPath(); c.arc(x,y,r,0,Math.PI*2); paint(fill,line,stroke);
+  }
+  function line(x,y,x1,y1,tone,stroke=.7) {
+    c.beginPath(); c.moveTo(x,y); c.lineTo(x1,y1); paint(null,tone,stroke);
+  }
+  function local(x,y,r,draw) {
+    c.save(); c.translate(x,y); c.rotate(r); draw(); c.restore();
+  }
+  function lift(blur,offset,draw) {
+    c.save(); c.shadowColor='#28190570'; c.shadowBlur=blur*ratio;
+    c.shadowOffsetY=offset*ratio; c.shadowOffsetX=offset*ratio*.5; draw(); c.restore();
+  }
+  function blend(x,y,x2,y2,stops) {
+    const g=c.createLinearGradient(x,y,x2,y2);
+    for(const [at,tone] of stops) g.addColorStop(at,tone);
+    return g;
+  }
+  function wood(x,y,a,b,r,tone) {
+    box(x,y,a,b,r,blend(x,y,x,y+b,[[0,shade(tone,.24)],[.55,tone],[1,shade(tone,-.12)]]));
+    c.save(); c.clip();
+    for(let i=0;i<b*6;i++) {
+      const px=x+rand()*a*1.6-a*.6,py=y+rand()*b;
+      c.beginPath(); c.moveTo(px,py);
+      c.bezierCurveTo(px+a*.3,py+rand()*3-1.5,px+a*.45,py-rand()*2,px+a*.72,py);
+      paint(null,rand()>.5?'#5c240b24':'#fff2c631',rand()*.65);
+    }
+    c.restore();
+    box(x,y,a,b,r,null,shade(tone,-.42),1.2);
+    box(x+1.4,y+1.4,a-2.8,b-2.8,Math.max(0,r-1),null,'#fff5cf70',.9);
+  }
+  function pad(x,y,a,b,r,tone) {
+    const fill=blend(x,y,x,y+b,[[0,shade(tone,-.11)],[.06,shade(tone,.23)],
+      [.28,shade(tone,.1)],[.76,tone],[.96,shade(tone,-.13)],[1,shade(tone,-.32)]]);
+    lift(2.4,1.1,()=>box(x,y,a,b,r,fill,shade(tone,-.38),.8));
+    box(x,y,a,b,r,blend(x,y,x+a,y,[[0,'#2c211130'],[.065,'#fffbed19'],[.5,'#ffffff00'],[.9,'#43270d00'],[1,'#29180636']]));
+    box(x+1.45,y+1.45,a-2.9,b-2.9,Math.max(1,r-1.5),null,'#fffbe742',.65);
+    for(const [u,v] of [[1,1],[-1,1],[1,-1],[-1,-1]]) {
+      const px=x+(u===1?r:a-r),py=y+(v===1?r:b-r);
+      line(px,py,px+u*a*.07,py+v*b*.06,'#30140722',.85);
+    }
+  }
+  function pillow(x,y,s,r,tone,stripes=false) {
+    local(x,y,r,()=>{
+      lift(3,1.5,()=>pad(-s/2,-s/2,s,s,5,tone));
+      if (stripes) for(let j=-2;j<=2;j++) {
+        line(j*4,-s/2+2,j*4,s/2-2,'#76634363',1);
+        line(j*4+1.4,-s/2+2,j*4+1.4,s/2-2,'#76634340',.6);
+      }
+    });
+  }
+  function books(x,y,a=1) {
+    local(x,y,-.09,()=>{
+      c.scale(a,a);
+      lift(2,1,()=>box(-12,-9,24,18,.8,'#264e49'));
+      box(-11,6,22,1.8,.4,'#e1d3b8');
+      c.rotate(.23);
+      lift(1.3,1,()=>box(-9,-7,19,15,.7,'#f8eaca'));
+      box(-8,-6,5,13,0,'#c16b49');
+      disc(1,1,4,'#d7ad71'); line(7,-4,7,5,'#7b6952',.6);
+    });
+  }
+  function greenery(x,y,r,pot) {
+    lift(r*.08,r*.04,()=>disc(x,y,r*.61,pot,shade(pot,-.3),r*.04));
+    disc(x,y,r*.43,'#503828');
+    for(let i=0;i<20;i++) local(x,y,i*2.39,()=>{
+      const len=r*(.99-i*.029)*(.83+rand()*.17), b=len*(.175+rand()*.08);
+      c.beginPath(); c.moveTo(0,0);
+      c.bezierCurveTo(len*.35,-b*.1,len*.57,-b*1.95,len,0);
+      c.bezierCurveTo(len*.6,b*1.6,len*.34,b*.32,0,0);
+      const leaf=['#2d6046','#46733d','#608945','#386c50','#79964c'][i%5];
+      lift(r*.05,r*.03,()=>paint(blend(0,-b,0,b,[[0,shade(leaf,.23)],[.49,leaf],[.5,shade(leaf,-.22)],[1,leaf]])));
+      line(0,0,len*.88,0,'#cadf8c99',r*.012);
+    });
+  }
+  function rug() {
+    const thread=shade(color,-.43);
+    for(let i=3;i<h-3;i+=1.25) {
+      line(rand()*2,i,7,i+rand(),color,1.05);line(w-7,i,w-rand()*2,i+rand(),color,1.05);
+    }
+    box(5,1,w-10,h-2,2,color,thread,.8);
+    for(const [d,t,s] of [[4,thread,1],[7,'#f9f0d9',2],[11,'#aa6549bb',2],[14,thread,.65],[21,thread,.7],[24,'#fff4d8ae',1.8]]) {
+      box(d+5,d,w-10-d*2,h-d*2,1,null,t,s);
+    }
+    const diamond=(x,y,rx,ry,lineColor,fill,sw)=>{
+      c.beginPath(); c.moveTo(x-rx,y); c.lineTo(x,y-ry);c.lineTo(x+rx,y);c.lineTo(x,y+ry);c.closePath();
+      paint(fill,lineColor,sw);
+    };
+    for(let x=25;x<w-22;x+=8) for(const y of [17.5,h-17.5]) diamond(x,y,2,2,null,'#80412580');
+    for(let y=26;y<h-22;y+=8) for(const x of [22.5,w-22.5]) diamond(x,y,2,2,null,'#80412580');
+    c.save(); box(30,25,w-60,h-50,0);c.clip();
+    for(let i=-3;i<=3;i++) for(let j=-2;j<=2;j++) {
+      const x=w/2+51*i, y=h/2+64*j+(i%2?32:0);
+      diamond(x,y,51,32,'#96724e55',null,.9);
+      diamond(x,y,46,28,'#fffae198',null,2.1);
+      diamond(x,y,10,7,'#ac674976',null,1);
+      diamond(x,y,4,3,null,'#53665280');
+    }
+    c.restore();
+    for(let y=2;y<h-1;y+=1.25) line(6,y,w-6,y,'#5230191a',.42);
+    for(let x=6;x<w-6;x+=1.3) line(x,2,x,h-2,'#fffef949',.5);
+  }
+  switch(type) {
+    case 'sofa': case 'chair': {
+      const sofa=type==='sofa', n=sofa?3:1, arm=sofa?16:13;
+      const a=(w-2*arm)/n;
+      pad(1,1,w-2,h-2,10,shade(color,-.25));
+      for(let i=0;i<n;i++) {
+        pad(arm+i*a+.5,21,a-1,h-25,7,color);
+        pad(arm+i*a,5,a,24,7,shade(color,.05));
+      }
+      for(const x of [1,w-arm]) pad(x,4,arm-1,h-6,6,color);
+      if(sofa) {
+        pillow(38,32,31,-.27,'#F5E5C3',true);
+        pillow(w-38,33,32,.24,'#EBDCBF');
+        pillow(w-60,38,26,-.12,'#C07654');
+      } else pillow(39,34,28,-.18,'#F2DBAE',true);
+      break;
+    }
+    case 'rug': rug();break;
+    case 'coffee':
+      wood(1,1,w-2,h-2,20,color);
+      books(34,30,1.2);greenery(81,27,13,'#fff1d2');
+      lift(1.3,1,()=>disc(72,42,5,'#fff1ce'));disc(72,42,3.8,'#663f24');
+      break;
+    case 'plant': greenery(w/2,h/2,w/2,color);break;
+    case 'lamp': {
+      const glow=c.createRadialGradient(17,16,2,19,19,19);
+      glow.addColorStop(0,'#fffae7');glow.addColorStop(.68,shade(color,.32));glow.addColorStop(1,color);
+      disc(19,19,18.3,glow,'#b08954',1);
+      for(let i=0;i<48;i++) local(19,19,i*Math.PI/24,()=>line(7,0,17,0,'#92642833',.5));
+      disc(19,19,6,'#ffecc0','#bc9567');disc(19,19,3,'#fffcf1');break;
+    }
+    case 'side': wood(1,1,48,48,24,color);books(23,25);break;
+    case 'storage':
+      wood(1,1,w-2,h-2,2,color);
+      for(let i=0;i<3;i++) {
+        box(i*w/3+1,h-6,w/3-2,5,1,null,shade(color,-.45));
+        box((i+.5)*w/3-6,h-3,12,2,1,'#65432d');
+      }
+      books(29,20);greenery(w-24,20,16,'#e8dbc4');
+      lift(2,1,()=>box(58,12,61,14,2,'#393c34'));box(60,14,57,9,1,'#61615a');
+      break;
+    case 'desk':
+      wood(1,1,w-2,h-2,3,color);
+      box(43,13,43,32,2,'#ced4d2','#767f81'); box(45,15,39,4,1,'#344442');
+      for(let j=0;j<4;j++) for(let i=0;i<12;i++) box(46+i*3.1,21+j*3,2.7,2.5,.4,'#41494b');
+      box(58,35,13,8,1,null,'#828987');greenery(20,18,14,'#bb7956');books(107,33);break;
+    case 'bed':
+      wood(1,1,w-2,h-2,5,'#aa784c');pad(4,8,w-8,h-12,7,'#f6eddc');
+      pad(4,63,w-8,h-67,6,color);pad(3,54,w-6,29,4,shade(color,.25));
+      for(const x of [10,86]) pad(x,16,70,34,7,'#efe4ce');
+      pad(4,160,w-8,32,4,'#c48760');break;
+    case 'dining':
+      wood(1,1,w-2,h-2,29,color);
+      for(const x of [42,123]) for(const y of [20,72]) {
+        disc(x,y,14,'#fff9e9','#d5c9b0');disc(x,y,10,null,'#ded1bd');line(x-18,y-9,x-18,y+9,'#ddd7c8',2);
+      }
+      greenery(82,46,16,'#ebd4bc');break;
+    case 'seat':
+      wood(1,1,w-2,h-2,9,'#935f3e');pad(3,7,w-6,h-9,7,color);
+      wood(1,1,w-2,8,4,'#bf925d');break;
+  }
+  // Fine, seeded surface variation keeps fabrics soft at close zoom.
+  const pixels=c.getImageData(0,0,art.width,art.height);
+  const strength=type==='rug'?32:15;
+  for(let i=0;i<pixels.data.length;i+=4) if(pixels.data[i+3]) {
+    const noise=(rand()-.5)*strength;
+    for(let j=0;j<3;j++) pixels.data[i+j]+=noise;
+  }
+  c.putImageData(pixels,0,0);
+  if(artCache.size>=36) artCache.delete(artCache.keys().next().value);
+  artCache.set(key,art);
+  return art;
+}
+
+function thumbnail(type,color) {
+  const thumb=document.createElement('canvas');
+  thumb.width=240;thumb.height=125;thumb.setAttribute('aria-hidden','true');
+  const c=thumb.getContext('2d');
+  const art=pieceArt(type,color);
+  const scale=Math.min(214/art.width,106/art.height),w=art.width*scale,h=art.height*scale;
+  c.shadowBlur=8;c.shadowOffsetY=5;c.shadowColor='#442d2040';
+  c.drawImage(art,(240-w)/2,(119-h)/2,w,h);
+  return thumb;
+}
+
+const selectedItem=()=>design.items.find(i=>i.id===ui.item);
+const itemName=i=>catalog[i.type][0];
+const radians=degrees=>degrees*Math.PI/180;
+const angleOf=value=>((Math.round(value)%360)+360)%360;
+const snapStep=()=>ui.feet?7.62:5;
+const itemFields=['itemWidth','itemDepth','itemLeft','itemTop','itemAngle','itemColor'];
+
+function footprint(i) {
+  const c=Math.abs(Math.cos(radians(i.rotation))),s=Math.abs(Math.sin(radians(i.rotation)));
+  if (roundItem(i)) return {width:rounded(Math.hypot(c*i.width,s*i.depth)),depth:rounded(Math.hypot(s*i.width,c*i.depth))};
+  return {width:rounded(c*i.width+s*i.depth),depth:rounded(s*i.width+c*i.depth)};
+}
+function itemBox(i) {
+  const {width,depth}=footprint(i);
+  return {x:i.x-width/2,y:i.y-depth/2,width,depth};
+}
+function keepInside(i,room=design) {
+  const b=footprint(i);
+  if (b.width>room.width || b.depth>room.depth) return null;
+  return {...i,x:clamp(i.x,b.width/2,room.width-b.width/2),y:clamp(i.y,b.depth/2,room.depth-b.depth/2)};
+}
+function itemId(type,items) {
+  let n=1;
+  while (items.some(i=>i.id===type+'-'+n)) n++;
+  return type+'-'+n;
+}
+function makeItem(type,x,y,rotation=0,scale=1) {
+  const [,width,depth,height,color]=catalog[type];
+  return {type,x,y,rotation,width:rounded(width*scale),depth:rounded(depth*scale),height,color};
+}
+function validateItems(room) {
+  const items=[];
+  for(const entry of room.items) {
+    if(!entry || !Object.hasOwn(catalog,entry.type) || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) continue;
+    const i={...makeItem(entry.type,entry.x,entry.y),...entry};
+    if(![i.width,i.depth,i.height].every(n=>Number.isFinite(n)&&n>0)) continue;
+    if(typeof i.id!=='string' || !new RegExp('^'+i.type+'-[1-9][0-9]*$').test(i.id) || items.some(o=>o.id===i.id))
+      i.id=itemId(i.type,items);
+    i.rotation=angleOf(Number.isFinite(i.rotation)?i.rotation:0);
+    i.color=validHex(i.color)?i.color.toUpperCase():catalog[i.type][4];
+    items.push(i);
+  }
+  room.items=items;
+}
+function showItems(id=null,catalogOpen=false) {
+  ui.opening=null;
+  ui.item=id;
+  ui.catalog=catalogOpen;
+  document.querySelector('main').scrollTop=$('inspector').scrollTop=0;
+}
+function selectItem(id,catalogOpen=false) {
+  finishEdit();
+  showItems(id,catalogOpen);
+  render();
+}
+function itemPatch(i) {
+  return {items:design.items.map(other=>i.id===other.id?i:other)};
+}
+function updatePiece(i) {
+  const next=placeForEditing(i);
+  if (!next) return showNotice('This piece is too large for the room.');
+  change(itemPatch(next));
+}
+
+// Reserve the approach to each door when suggesting a placement.
+function reservedSpace(o) {
+  const length=o.type==='door'?o.width+4:14;
+  const x=horizontal(o.wall)?o.offset:o.wall==='left'?0:design.width-length;
+  const y=!horizontal(o.wall)?o.offset:o.wall==='top'?0:design.depth-length;
+  return {x,y,width:horizontal(o.wall)?o.width:length,depth:horizontal(o.wall)?length:o.width};
+}
+function suggestPlace(i,items) {
+  const base=keepInside(i);
+  if(!base || i.type==='rug') return base;
+  const occupied=items.filter(o=>o.type!=='rug').map(itemBox).concat(design.openings.map(reservedSpace));
+  const {width,depth}=footprint(i);
+  function available(x,y) {
+    return occupied.every(o=>x+width/2+2<=o.x || x-width/2>=o.x+o.width+2 ||
+      y+depth/2+2<=o.y || y-depth/2>=o.y+o.depth+2);
+  }
+  if(available(base.x,base.y)) return base;
+  let best=null,dist=Infinity;
+  const step=Math.max(5,Math.min(design.width,design.depth)/120);
+  for(let y=depth/2;y<=design.depth-depth/2;y+=step) {
+    for(let x=width/2;x<=design.width-width/2;x+=step) {
+      const d=(x-i.x)**2+(y-i.y)**2;
+      if(d<dist && available(x,y)) { best={...base,x:rounded(x),y:rounded(y)}; dist=d }
+    }
+  }
+  return best;
+}
+function addPiece(type,copy=null) {
+  finishEdit();
+  const i=copy?{...copy,x:copy.x+25,y:copy.y+25}:makeItem(type,design.width/2,design.depth/2);
+  i.id=itemId(type,design.items);
+  const next=suggestPlace(i,design.items) || keepInside(i);
+  if(!next) return showNotice('This piece is too large for the room.');
+  showItems(i.id);
+  change({items:[...design.items,next]});
+}
+function removePiece(all=false) {
+  finishEdit();
+  const items=all?[]:design.items.filter(i=>i.id!==ui.item);
+  showItems(null);
+  change({items});
+}
+function furnishRoom() {
+  finishEdit();
+  if(design.items.length) return;
+  showItems(null);
+  change({items:furnishedItems()});
+}
+function furnishedItems() {
+  const layout=[
+    ['rug',264,208],['sofa',280,338,180],['chair',107,146,327],
+    ['coffee',276,210],['storage',464,167,90],['side',61,240],
+    ['lamp',40,67],['plant',113,40],['plant',449,340,0,1.2]
+  ];
+  const sx=design.width/500,sy=design.depth/400,k=Math.min(1,sx,sy);
+  const items=[];
+  for(const [type,x,y,rotation=0,factor=1] of layout) {
+    const next=suggestPlace(makeItem(type,rounded(x*sx),rounded(y*sy),rotation,k*factor),items);
+    if(next) items.push({...next,id:itemId(type,items)});
+  }
+  return items;
+}
+
+function readItemField(id,text,base) {
+  const i=base.items.find(i=>i.id===ui.item);
+  if(!i) return null;
+  const value=Number(text.replace(',','.'));
+  let next={...i};
+  if(id==='itemColor') {
+    if(!validHex(text)) return null;
+    next.color=text.toUpperCase();
+  } else if(id==='itemAngle') {
+    if(!/^-?\d{1,3}$/.test(text)) return null;
+    next.rotation=angleOf(value);
+  } else {
+    if(!/^-?(?:\d+(?:[.,]\d{0,2})?|[.,]\d{1,2})$/.test(text)) return null;
+    const cm=rounded(value*cmPerUnit()),b=itemBox(i);
+    const previous={itemWidth:i.width,itemDepth:i.depth,itemLeft:b.x,itemTop:b.y}[id];
+    if(value===Number(fixed(previous))) return itemPatch(i);
+    if(id==='itemWidth' || id==='itemDepth') {
+      if(cm<5) return null;
+      next[id==='itemWidth'?'width':'depth']=cm;
+    } else if(id==='itemLeft') {
+      if(cm < -b.width/2 || cm>design.width-b.width/2) return null;
+      next.x=cm+b.width/2;
+    } else {
+      if(cm < -b.depth/2 || cm>design.depth-b.depth/2) return null;
+      next.y=cm+b.depth/2;
+    }
+  }
+  next=placeForEditing(next);
+  return next?itemPatch(next):null;
+}
+
+function bindFurniture() {
+  for(const [type,[name,,,,color]] of Object.entries(catalog)) {
+    const b=document.createElement('button');
+    b.id='add-'+type;
+    b.setAttribute('aria-label','Add '+name.toLowerCase());
+    b.append(thumbnail(type,color),name);
+    b.onclick=()=>addPiece(type);
+    $('catalogPanel').append(b);
+  }
+  for(const [name,color] of Object.entries(fabricColors)) {
+    const b=document.createElement('button');
+    b.id='item-'+name.toLowerCase(); b.title=name; b.dataset.color=color;
+    b.setAttribute('aria-label',name);b.style.background=color;
+    b.style.color=['Ivory','Oat','Honey','Oak'].includes(name)?'#173831':'white';
+    b.innerHTML='<i data-icon="check"></i>';
+    b.onclick=()=>updatePiece({...selectedItem(),color});
+    $('itemSwatches').append(b);
+  }
+  $('catalog').onclick=()=>selectItem(null,!ui.catalog);
+  $('furnish').onclick=furnishRoom;
+  $('pieces').onclick=()=>selectItem(selectedItem()?.id??design.items.find(i=>i.type!=='rug')?.id??design.items[0]?.id);
+  $('clearFurniture').onclick=()=>removePiece(true);
+  $('snap').onclick=()=>{ ui.snap=!ui.snap;render() };
+  $('rotateItem').onclick=()=>{
+    const i=selectedItem();
+    updatePiece({...i,rotation:angleOf(i.rotation+90)});
+  };
+  $('duplicateItem').onclick=()=>addPiece(selectedItem().type,selectedItem());
+  $('deleteItem').onclick=()=>removePiece();
+  window.addEventListener('keydown',e=>{
+    if(ui.three || e.target instanceof HTMLInputElement || e.altKey || e.ctrlKey || e.metaKey || itemDrag) return;
+    if(e.key==='Escape' && (ui.catalog || ui.item)) return selectItem(null);
+    const i=selectedItem();
+    if(!i) return;
+    if(e.key==='Delete') return removePiece();
+    if(e.key.toLowerCase()==='r') return $('rotateItem').click();
+    const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+    if(dir) {
+      e.preventDefault();
+      const step=e.shiftKey?10:1;
+      updatePiece({...i,x:rounded(i.x+step*dir[0]),y:rounded(i.y+step*dir[1])});
+    }
+  });
+}
+function updateFurnitureControls() {
+  const item=selectedItem();
+  if(!item) ui.item=null;
+  const count=design.items.length;
+  $('furnish').hidden=!!count;
+  $('pieces').hidden=!count;
+  $('pieceCount').textContent=count+(count===1?' piece':' pieces');
+  $('catalogPanel').hidden=!ui.catalog;
+  $('itemPanel').hidden=!item;
+  $('catalog').setAttribute('aria-pressed',String(ui.catalog));
+  if(item || ui.catalog) {
+    $('roomPanel').hidden=true;
+    $('room').setAttribute('aria-pressed','false');
+    $('inspector').setAttribute('aria-label',item?'Furniture settings':'Furniture catalog');
+  }
+  const targets=$('itemTargets'), list=$('itemList');
+  const ids=new Set(design.items.map(i=>i.id));
+  for (const group of [targets,list]) for(const b of [...group.children]) if(!ids.has(b.dataset.id)) b.remove();
+  for(const i of design.items) {
+    let hit=$('item-'+i.id),b=$('select-'+i.id);
+    if(!hit) {
+      hit=document.createElement('button');hit.id='item-'+i.id;hit.dataset.id=i.id;
+      if(roundItem(i)) hit.style.borderRadius='50%';
+      hit.setAttribute('aria-label',itemName(i));
+      hit.onpointerdown=beginItemDrag;
+      hit.onclick=e=>{if(!e.detail) selectItem(i.id)};
+      if(i.type==='rug') targets.prepend(hit);
+      else targets.append(hit);
+      b=document.createElement('button'); b.dataset.id=i.id;b.id='select-'+i.id;
+      b.innerHTML='<span></span><small></small>';
+      b.querySelector('span').textContent=itemName(i);
+      b.onclick=()=>selectItem(i.id);
+      if(i.type==='rug') list.append(b);
+      else list.insertBefore(b,list.querySelector('[data-id^="rug-"]'));
+    }
+    hit.setAttribute('aria-pressed',String(item===i));
+    if(item) {
+      if(b.dataset.color!==i.color) {
+        b.querySelector('canvas')?.remove();
+        b.prepend(thumbnail(i.type,i.color));b.dataset.color=i.color;
+      }
+      b.querySelector('small').textContent=fixed(i.width)+' × '+formatLength(i.depth);
+      b.setAttribute('aria-pressed',String(item===i));
+    }
+  }
+  if(!item) return;
+  const selected=$('select-'+item.id);
+  const row=selected.getBoundingClientRect().top-list.getBoundingClientRect().top;
+  if(row<0) list.scrollTop+=row;
+  else if(row+selected.offsetHeight>list.clientHeight) list.scrollTop+=row+selected.offsetHeight-list.clientHeight;
+  $('itemName').textContent=itemName(item);
+  $('snap').setAttribute('aria-pressed',String(ui.snap));
+  $('snap').textContent=ui.snap?(ui.feet?'Snap 3 in':'Snap 5 cm'):'Snap off';
+  const b=itemBox(item);
+  const fields={itemWidth:fixed(item.width),itemDepth:fixed(item.depth),itemLeft:fixed(b.x),itemTop:fixed(b.y),
+    itemAngle:String(item.rotation),itemColor:item.color};
+  for(const [id,value] of Object.entries(fields)) if(editing?.id!==id) $(id).value=value;
+  for(const el of $('itemSwatches').children) el.setAttribute('aria-pressed',String(el.dataset.color===item.color));
+}
+
+let itemDrag=null;
+const bottomFirst=(a,b)=>Number(b.type==='rug')-Number(a.type==='rug');
+
+function drawItems(ctx,f) {
+  for(const i of [...design.items].sort(bottomFirst)) {
+    const x=f.left+i.x*f.scale,y=f.top+i.y*f.scale,w=i.width*f.scale,h=i.depth*f.scale;
+    const target=ctx===pen && $('item-'+i.id);
+    if(target) Object.assign(target.style,{
+      left:x-w/2+'px',top:y-h/2+'px',width:w+'px',height:h+'px',transform:'rotate('+i.rotation+'deg)'
+    });
+    ctx.save();ctx.translate(x,y);ctx.rotate(radians(i.rotation));
+    const lift=i.type==='rug'?1.5:Math.min(7,i.height*.085);
+    ctx.shadowColor='#36210a61';
+    ctx.shadowOffsetY=lift*f.scale;ctx.shadowOffsetX=lift*.43*f.scale;
+    ctx.shadowBlur=lift*1.6*f.scale;
+    const art=pieceArt(i.type,i.color);
+    ctx.drawImage(art,-w/2,-h/2,w,h);
+    ctx.shadowColor='#27190f4a';ctx.shadowBlur=3*f.scale;
+    ctx.shadowOffsetY=f.scale;ctx.shadowOffsetX=0;
+    ctx.drawImage(art,-w/2,-h/2,w,h);
+    ctx.restore();
+  }
+  const i=selectedItem();
+  if(!i) return;
+  const w=i.width*f.scale,h=i.depth*f.scale;
+  ctx.save();ctx.translate(f.left+i.x*f.scale,f.top+i.y*f.scale);ctx.rotate(radians(i.rotation));
+  ctx.beginPath();ctx.rect(-w/2,-h/2,w,h);
+  const ry=rotateHandle(i);
+  ctx.moveTo(0,Math.sign(ry)*h/2);ctx.lineTo(0,ry);
+  ctx.strokeStyle='#fffcf0';ctx.lineWidth=4;ctx.stroke();
+  ctx.strokeStyle='#087466';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#fffef9';
+  for(const a of [-1,1]) for(const b of [-1,1]) {
+    ctx.beginPath();ctx.arc(a*w/2,b*h/2,5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  ctx.translate(0,ry);ctx.rotate(-radians(i.rotation));
+  ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(0,0,6,-Math.PI*.42,Math.PI*1.38);
+  ctx.moveTo(-6,-5);ctx.lineTo(-2,-6);ctx.lineTo(-3,-2);ctx.stroke();
+  ctx.restore();
+}
+function rotateHandle(i) {
+  const d=i.depth*frame.scale/2+30;
+  const x=frame.left+i.x*frame.scale+Math.sin(radians(i.rotation))*d;
+  const y=frame.top+i.y*frame.scale-Math.cos(radians(i.rotation))*d;
+  return x<15 || x>frame.w-15 || y<16 || y>frame.h-60 ? d:-d;
+}
+function localItemPoint(p,i) {
+  const dx=p.x-frame.left-i.x*frame.scale,dy=p.y-frame.top-i.y*frame.scale;
+  const c=Math.cos(radians(i.rotation)),s=Math.sin(radians(i.rotation));
+  return {x:c*dx+s*dy,y:c*dy-s*dx};
+}
+function itemAt(point) {
+  const selected=selectedItem();
+  if(selected) {
+    const p=localItemPoint(point,selected);
+    if(Math.hypot(p.x,p.y-rotateHandle(selected))<15) return {i:selected,part:'rotate'};
+    const w=selected.width*frame.scale,h=selected.depth*frame.scale;
+    if(Math.hypot(Math.abs(p.x)-w/2,Math.abs(p.y)-h/2)<Math.min(12,w*.42,h*.42))
+      return {i:selected,part:'size',a:Math.sign(p.x),b:Math.sign(p.y)};
+  }
+  for(const i of [...design.items].sort(bottomFirst).reverse()) {
+    const p=localItemPoint(point,i);
+    if(roundItem(i) && Math.hypot(p.x/(i.width*frame.scale),p.y/(i.depth*frame.scale))>.5) continue;
+    if(Math.abs(p.x)<=i.width*frame.scale/2 && Math.abs(p.y)<=i.depth*frame.scale/2)
+      return {i,part:'move'};
+  }
+}
+function beginItemDrag(e) {
+  if(e.button!==0 || !frame || itemDrag || openingDrag) return false;
+  const point=planPoint(e),hit=itemAt(point);
+  if(!hit) return false;
+  e.preventDefault();
+  finishEdit();
+  itemDrag={...hit,id:e.pointerId,point,before:clone(design)};
+  showItems(hit.i.id);
+  render();
+  if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
+  return true;
+}
+function dragItem(e) {
+  if(!itemDrag || itemDrag.id!==e.pointerId) return;
+  const {i,part,point,a,b}=itemDrag;
+  const now=planPoint(e),dx=now.x-point.x,dy=now.y-point.y;
+  if(Math.hypot(dx,dy)<2 && !itemDrag.moved) return;
+  itemDrag.moved=true;
+  const snap=ui.snap && !e.shiftKey;
+  const step=snap?snapStep():1;
+  const quantize=n=>rounded(Math.round(n/step)*step);
+  let next={...i};
+  if(part==='rotate') {
+    const angle=p=>Math.atan2(p.y-frame.top-i.y*frame.scale,p.x-frame.left-i.x*frame.scale);
+    const increment=snap?15:1;
+    next.rotation=angleOf(Math.round((i.rotation+(angle(now)-angle(point))*180/Math.PI)/increment)*increment);
+  } else if(part==='size') {
+    const from=localItemPoint(point,i),to=localItemPoint(now,i);
+    next.width=Math.max(5,quantize(i.width+a*(to.x-from.x)/frame.scale));
+    next.depth=Math.max(5,quantize(i.depth+b*(to.y-from.y)/frame.scale));
+    const x=(next.width-i.width)*a/2,y=(next.depth-i.depth)*b/2;
+    const c=Math.cos(radians(i.rotation)),s=Math.sin(radians(i.rotation));
+    next.x=rounded(i.x+x*c-y*s);next.y=rounded(i.y+x*s+y*c);
+  } else {
+    next.x=quantize(i.x+dx/frame.scale);next.y=quantize(i.y+dy/frame.scale);
+    if(snap) snapToWalls(next,step);
+  }
+  next=placeForEditing(next);
+  if(!next) return;
+  Object.assign(design,itemPatch(next));
+  updateFurnitureControls();
+  drawPlan();
+  canvas.style.cursor=part==='size'?'nwse-resize':'grabbing';
+}
+window.addEventListener('pointermove',dragItem);
+for(const event of ['pointerup','pointercancel']) window.addEventListener(event,e=>{
+  if(itemDrag?.id!==e.pointerId) return;
+  if(event==='pointercancel') design=itemDrag.before;
+  else checkpoint(itemDrag.before);
+  itemDrag=null;
+  render();
+});
+
+// Measure against the plan footprints in centimeters. Touching edges are allowed.
+const roundItem=i=>['lamp','plant','side'].includes(i.type);
+const tolerance=.0001;
+const dot=(a,b)=>a.x*b.x+a.y*b.y;
+const minus=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
+function wallDistances(i,room=design) {
+  const b=itemBox(i);
+  return {left:rounded(b.x),top:rounded(b.y),
+    right:rounded(room.width-b.x-b.width),bottom:rounded(room.depth-b.y-b.depth)};
+}
+function placeForEditing(i) {
+  const box=footprint(i);
+  if(box.width>design.width || box.depth>design.depth) return null;
+  // Keep the center reachable while still showing which edge crosses a wall.
+  return {...i,x:clamp(i.x,0,design.width),y:clamp(i.y,0,design.depth)};
+}
+function snapToWalls(i,step) {
+  const g=wallDistances(i);
+  if(Math.abs(g.left)<=step) i.x-=g.left;
+  else if(Math.abs(g.right)<=step) i.x+=g.right;
+  if(Math.abs(g.top)<=step) i.y-=g.top;
+  else if(Math.abs(g.bottom)<=step) i.y+=g.bottom;
+}
+
+// A support function returns the farthest point in any direction. This keeps
+// rotated rectangles, ellipses and the door's circular arc continuous.
+function itemShape(i) {
+  const c=Math.cos(radians(i.rotation)),s=Math.sin(radians(i.rotation));
+  const rx=i.width/2,ry=i.depth/2,ellipse=roundItem(i);
+  return {box:itemBox(i),support(d) {
+    const u=d.x*c+d.y*s,v=d.y*c-d.x*s;
+    const length=ellipse?Math.hypot(u*rx,v*ry):1;
+    const x=ellipse?rx*rx*u/length:Math.sign(u)*rx;
+    const y=ellipse?ry*ry*v/length:Math.sign(v)*ry;
+    return {x:i.x+c*x-s*y,y:i.y+s*x+c*y};
+  }};
+}
+function doorShape(o,room) {
+  const h=horizontal(o.wall),r=o.width;
+  const start=o.offset+(o.flipped?r:0);
+  const inward=['top','left'].includes(o.wall)?1:-1;
+  const along=o.flipped?-1:1;
+  const x=h?start:o.wall==='left'?0:room.width;
+  const y=!h?start:o.wall==='top'?0:room.depth;
+  const sx=h?along:inward,sy=h?inward:along;
+  return {box:{x:x+Math.min(sx*r,0),y:y+Math.min(sy*r,0),width:r,depth:r},support(d) {
+    // Limit the radial direction to the two half-planes of the inward sweep.
+    const u=Math.max(0,d.x*sx),v=Math.max(0,d.y*sy);
+    const length=Math.hypot(u,v)||1;
+    return {x:x+sx*u*r/length,y:y+sy*v*r/length};
+  }};
+}
+
+// GJK intersection in 2D. The current edge separates the origin from the
+// previous support point. Advance it until the triangle encloses the origin.
+function intersects(first,second) {
+  const p=first.box,q=second.box;
+  if(p.x+p.width<=q.x+tolerance || q.x+q.width<=p.x+tolerance ||
+     p.y+p.depth<=q.y+tolerance || q.y+q.depth<=p.y+tolerance) return false;
+  function support(d) {
+    return minus(first.support(d),second.support({x:-d.x,y:-d.y}));
+  }
+  function normal(a,b,inside) {
+    const n={x:a.y-b.y,y:b.x-a.x};
+    const length=Math.hypot(n.x,n.y);
+    if(!length) return null;
+    const direction=dot(n,minus(inside,a))>0?-1:1;
+    return {x:direction*n.x/length,y:direction*n.y/length};
+  }
+  let b=support({x:1,y:0}),c=support({x:-1,y:0});
+  let d=normal(b,c,{x:b.x,y:b.y+1});
+  if(!d) return false;
+  if(dot(d,b)>0) d={x:-d.x,y:-d.y};
+  for(let n=0;n<64;n++) {
+    const a=support(d);
+    if(dot(a,d)<=tolerance) return false;
+    const ab=normal(a,b,c),ac=normal(a,c,b);
+    if(!ab || !ac) return false;
+    if(dot(ab,a)<=tolerance) { c=a; d=ab }
+    else if(dot(ac,a)<=tolerance) { b=a; d=ac }
+    else {
+      // The initial diameter itself can be a tangent, e.g. two skew pieces.
+      if(n===0 && Math.abs(dot(d,b))<=tolerance) {
+        const opposite={x:-d.x,y:-d.y};
+        return dot(opposite,support(opposite))>tolerance;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function layoutProblems(room) {
+  const problems=[];
+  const solid=room.items.filter(i=>i.type!=='rug').map(i=>({i,shape:itemShape(i)}));
+  const doors=room.openings.filter(o=>o.type==='door').map(o=>({o,shape:doorShape(o,room)}));
+  for (const {o,shape} of doors) for(const entry of solid) {
+    if(intersects(shape,entry.shape)) problems.push({kind:'door',item:entry.i,other:o});
+  }
+  for(const item of room.items) {
+    const gaps=wallDistances(item,room);
+    for(const wall of wallNames) if(gaps[wall]<-tolerance) problems.push({kind:'wall',item,wall,gap:-gaps[wall]});
+  }
+  for(let a=0;a<solid.length;a++) for(let b=a+1;b<solid.length;b++) {
+    if(intersects(solid[a].shape,solid[b].shape))
+      problems.push({kind:'overlap',item:solid[a].i,other:solid[b].i});
+  }
+  return problems;
+}
+
+const coral='#D74932';
+
+function pieceLabel(i) {
+  const multiple=design.items.some(a=>a!==i && a.type===i.type);
+  return itemName(i)+(multiple?' '+i.id.split('-').pop():'');
+}
+function describeIssue(p) {
+  if(p.kind==='door') return pieceLabel(p.item)+' blocks '+openingName(p.other);
+  if(p.kind==='wall') return pieceLabel(p.item)+' crosses the '+p.wall+' wall';
+  return pieceLabel(p.item)+' overlaps '+pieceLabel(p.other).toLowerCase();
+}
+function showIssues(open) {
+  $('issuePanel').hidden=!open;
+  $('reviewIssues').setAttribute('aria-expanded',String(open));
+}
+function moveClear(i) {
+  const rest=design.items.filter(a=>a.id!==i.id);
+  const next=suggestPlace(i,rest);
+  if (!next) {
+    showIssues(false);
+    selectItem(i.id);
+    showNotice('No open spot found. Try rotating or resizing this piece.');
+    return;
+  }
+  showIssues(false);
+  showItems(i.id);
+  change(itemPatch(next));
+}
+function renderIssues(problems) {
+  const list=$('issueList');
+  list.replaceChildren();
+  for(const p of problems) {
+    const row=document.createElement('div');
+    const label=document.createElement('strong');
+    label.textContent=describeIssue(p);
+    const note=document.createElement('span');
+    note.textContent=p.kind==='door'?'Move the piece outside the swing or flip the hinge.':
+      p.kind==='wall'?'Move it '+formatLength(p.gap)+' inward or reduce its size.':'Move the pieces apart or reduce their size.';
+    const actions=document.createElement('div');
+    function action(text,fn) {
+      const button=document.createElement('button');
+      button.textContent=text;
+      button.onclick=()=>{showIssues(false);fn()};
+      actions.append(button);
+    }
+    action(pieceLabel(p.item),()=>selectItem(p.item.id));
+    if(p.kind==='door') action(openingName(p.other),()=>selectOpening(p.other.id));
+    if(p.kind==='overlap') action(pieceLabel(p.other),()=>selectItem(p.other.id));
+    const movable=p.kind==='overlap' && p.other.id===ui.item?p.other:p.item;
+    action('Move clear',()=>moveClear(movable));
+    actions.lastChild.title='Find a free spot for '+pieceLabel(movable).toLowerCase();
+    row.append(label,note,actions);list.append(row);
+  }
+}
+function bindChecks() {
+  $('reviewIssues').onclick=()=>{
+    const open=$('issuePanel').hidden;
+    if(open) renderIssues(layoutProblems(design));
+    showIssues(open);
+  };
+  $('closeIssues').onclick=()=>showIssues(false);
+  document.addEventListener('pointerdown',e=>{
+    if(!$('checks').contains(e.target)) showIssues(false);
+  },true);
+  window.addEventListener('keydown',e=>{ if(e.key==='Escape') showIssues(false) });
+}
+function updateChecks() {
+  const problems=layoutProblems(design), n=problems.length;
+  const item=selectedItem();
+  const involved=p=>p.item.id===ui.item || p.other?.id===ui.item || p.other?.id===ui.opening;
+  const highlighted=problems.find(involved) || problems[0];
+  const status=n?describeIssue(highlighted):'All clear';
+  $('checks').hidden=!design.items.length;
+  $('checks').classList.toggle('has-issues',n>0);
+  $('checks').dataset.issues=n;
+  if($('statusText').textContent!==status) $('statusText').textContent=status;
+  $('layoutStatus').title=n?status:'No overlaps, blocked doors or pieces outside the room';
+  $('reviewIssues').hidden=!n;
+  $('reviewIssues').textContent=n>1?'Review ('+n+')':'Review';
+  if(!n) showIssues(false);
+  else if(!$('issuePanel').hidden) renderIssues(problems);
+  const ids=new Set();
+  for(const p of problems) {
+    ids.add(p.item.id);
+    if(p.other) ids.add(p.other.id);
+  }
+  for(const b of [...$('itemList').children,...$('openings').children])
+    b.classList.toggle('conflict',ids.has(b.dataset.id));
+  $('wallGaps').hidden=!item;
+  $('gapHint').hidden=!!item;
+  if(item) {
+    const gaps=wallDistances(item);
+    for(const wall of wallNames) {
+      const el=$('gap'+titleCase(wall));
+      el.textContent=formatLength(gaps[wall]);
+      el.classList.toggle('negative',gaps[wall]<-tolerance);
+    }
+  }
+  return problems;
+}
+function drawGaps(ctx,f,i) {
+  const gaps=wallDistances(i),shape=itemShape(i);
+  const labelSize=f.small?12:14;
+  ctx.save();
+  ctx.font='600 '+labelSize+'px "Segoe UI", sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const wall of wallNames) {
+    const alongX=!horizontal(wall), distance=gaps[wall]*f.scale;
+    const label=formatLength(gaps[wall]);
+    const w=ctx.measureText(label).width+14, h=labelSize+9;
+    if(distance<(alongX?w:h)+26 || (f.small && distance<65)) continue;
+    const sign=wall==='left'||wall==='top'?1:-1;
+    const tip=i.rotation%90===0 ? i : shape.support({x:alongX?-sign:0,y:alongX?0:-sign});
+    const startX=f.left+(alongX?(sign>0?0:design.width):tip.x)*f.scale;
+    const startY=f.top+(alongX?tip.y:(sign>0?0:design.depth))*f.scale;
+    const dx=alongX?sign*distance:0,dy=alongX?0:sign*distance;
+    // Leave space for the handle at the center of the item's top or bottom.
+    const hu=Math.sin(radians(i.rotation))*rotateHandle(i);
+    const hv=-Math.cos(radians(i.rotation))*rotateHandle(i);
+    const handleX=f.left+i.x*f.scale-hu,handleY=f.top+i.y*f.scale-hv;
+    const occupied=Math.abs(handleX-startX-dx/2)<w/2+14 && Math.abs(handleY-startY-dy/2)<h/2+14;
+    if(occupied && distance<(alongX?w:h)+65) continue;
+    const pos=occupied ? .27 : .5;
+    const x=startX+dx*pos,y=startY+dy*pos;
+    ctx.beginPath();
+    ctx.moveTo(startX,startY);ctx.lineTo(startX+dx,startY+dy);
+    ctx.lineWidth=3.3;ctx.strokeStyle='#fffcf1c9';ctx.stroke();
+    ctx.lineWidth=1.5;ctx.strokeStyle='#155c52';ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);
+    for(const s of [0,1]) {
+      const px=startX+dx*s,py=startY+dy*s;
+      ctx.beginPath();ctx.moveTo(px-(alongX?0:4),py-(alongX?4:0));ctx.lineTo(px+(alongX?0:4),py+(alongX?4:0));ctx.stroke();
+    }
+    ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,6);
+    ctx.fillStyle='#fffcf5';ctx.fill();ctx.strokeStyle='#60897f';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#0c514b';ctx.fillText(label,x,y-1);
+  }
+  ctx.restore();
+}
+function drawChecks(ctx,f,problems) {
+  const items=new Set(),doors=new Set();
+  for(const p of problems) {
+    items.add(p.item);
+    if(p.kind==='door') doors.add(p.other);
+    if(p.kind==='overlap') items.add(p.other);
+  }
+  function mark() {
+    ctx.fillStyle='#ff684936';ctx.fill();
+    ctx.lineWidth=5;ctx.strokeStyle='#fff7eacc';ctx.stroke();
+    ctx.lineWidth=3;ctx.strokeStyle=coral;ctx.stroke();
+  }
+  for(const i of items) {
+    ctx.save();ctx.translate(f.left+i.x*f.scale,f.top+i.y*f.scale);
+    ctx.rotate(radians(i.rotation));
+    const w=i.width*f.scale,h=i.depth*f.scale;
+    ctx.beginPath();
+    if(roundItem(i)) ctx.ellipse(0,0,w/2,h/2,0,0,Math.PI*2);
+    else ctx.roundRect(-w/2,-h/2,w,h,4);
+    mark();ctx.restore();
+  }
+  for(const o of doors) {
+    const {x,y,horizontalWall,sign,length}=openingFrame(o,f);
+    ctx.save();
+    ctx.transform(...(horizontalWall?[1,0,0,sign,x,y]:[0,1,sign,0,x,y]));
+    if(o.flipped) {ctx.translate(length,0);ctx.scale(-1,1)}
+    ctx.beginPath();ctx.rect(0,-f.wall,length,f.wall);mark();
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,length,0,Math.PI/2);ctx.closePath();
+    mark();
+    ctx.fillStyle=coral;ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+  const i=selectedItem();
+  if(i) drawGaps(ctx,f,i);
+}
+
+// Orthographic mesh renderer. World axes follow the plan, with Z up.
+// The same depth buffer works offline with or without graphics acceleration.
+const add3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const times3=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit3=a=>times3(a,1/(Math.hypot(...a)||1));
+const axis3=[[1,0,0],[0,1,0],[0,0,1]];
+const white3='#ffffff';
+
+function meshBuilder() {
+  const vertices=[],faces=[];
+  let origin=[0,0,0],axes=axis3;
+  const vector=(x,y,z)=>[0,1,2].map(j=>x*axes[0][j]+y*axes[1][j]+z*axes[2][j]);
+  const world=p=>add3(origin,vector(...p));
+  function scope(x,y,z,angle,fn,sx=1,sy=1,sz=1,tilt=0) {
+    const parent=origin,old=axes;
+    const c=Math.cos(radians(angle)),s=Math.sin(radians(angle)),u=Math.cos(radians(tilt)),v=Math.sin(radians(tilt));
+    origin=world([x,y,z]);
+    axes=[vector(c*sx,s*sx,0),vector(-s*u*sy,c*u*sy,v*sy),vector(s*v*sz,-c*v*sz,u*sz)];
+    fn();
+    axes=old;origin=parent;
+  }
+  function vertex(p,n,color,u=0,v=0,tone=1) {
+    const pos=world(p);
+    let light=tone;
+    if(n) {
+      const [x,y,z]=unit3(vector(...n));
+      const key=Math.max(0,-.44*x-.53*y+.72*z);
+      light*=.77+.20*z+.21*key+.10*x-.075*y;
+      if(pos[2]>=0 && pos[2]<16) light*=.78+.22*pos[2]/16;
+    }
+    const value=parseInt(color.slice(1),16);
+    const id=vertices.length/8;
+    vertices.push(...pos,(value>>16)*light,(value>>8&255)*light,(value&255)*light,u,v);
+    return id;
+  }
+  function quad(a,b,c,d,texture=null) { faces.push([a,b,c,texture],[a,c,d,texture]) }
+  function plane(points,texture,color=white3,tone=1) {
+    quad(...points.map((p,j)=>vertex(p,null,color,j===1||j===2?texture.width-1:0,j>=2?texture.height-1:0,tone)),texture);
+  }
+  // Project a subdivided box onto a smaller core with a rounded edge radius.
+  function box(x,y,z,w,d,h,color,r=0) {
+    const half=[w/2,d/2,h/2];
+    r=Math.min(r,...half);
+    const edge=half.map(v=>r>0?[-v,-v+r*.5,-v+r,v-r,v-r*.5,v]:[-v,v]);
+    for(let k=0;k<3;k++) for(const side of [-1,1]) {
+      const a=(k+1)%3,b=(k+2)%3;
+      let previous=[];
+      for(const row of edge[b]) {
+        const ids=[];
+        for(const col of edge[a]) {
+          const p=[0,0,0];p[k]=side*half[k];p[a]=col;p[b]=row;
+          let n=times3(axis3[k],side);
+          if(r>0) {
+            const center=p.map((q,j)=>clamp(q,r-half[j],half[j]-r));
+            n=unit3(p.map((q,j)=>q-center[j]));
+            for(let j=0;j<3;j++) p[j]=center[j]+n[j]*r;
+          }
+          const tone=1-(1-p[2]/half[2])*.044;
+          ids.push(vertex([p[0]+x,p[1]+y,p[2]+z+h/2],n,color,0,0,tone));
+        }
+        if(previous.length) for(let j=1;j<ids.length;j++) quad(previous[j-1],previous[j],ids[j],ids[j-1]);
+        previous=ids;
+      }
+    }
+  }
+  function tube(start,end,r1,r2,color,steps=12) {
+    const dir=end.map((n,j)=>n-start[j]),axis=unit3(dir);
+    const side=unit3(cross3(axis,Math.abs(axis[2])>.94?axis3[1]:axis3[2])),up=cross3(axis,side);
+    const slope=times3(axis,(r1-r2)/(Math.hypot(...dir)||1));
+    const a=vertex(start,times3(axis,-1),color),b=vertex(end,axis,color);
+    let old;
+    for(let j=0;j<=steps;j++) {
+      const t=2*Math.PI*j/steps,n=add3(times3(side,Math.cos(t)),times3(up,Math.sin(t)));
+      const p=add3(start,times3(n,r1)),q=add3(end,times3(n,r2));
+      const ids=[vertex(p,add3(n,slope),color),vertex(q,add3(n,slope),color),
+        vertex(p,times3(axis,-1),color),vertex(q,axis,color)];
+      if(old) {
+        quad(old[0],old[1],ids[1],ids[0]);
+        faces.push([a,old[2],ids[2],null],[b,old[3],ids[3],null]);
+      }
+      old=ids;
+    }
+  }
+  function cylinder(x,y,z,r,h,color,top=r,steps=20) { tube([x,y,z],[x,y,z+h],r,top,color,steps) }
+  return {vertices,faces,scope,vertex,quad,box,tube,cylinder,plane};
+}
+function bitmap(image) {
+  const {width,height}=image;
+  const pixels=image.getContext('2d').getImageData(0,0,width,height).data;
+  return {width,height,pixels};
+}
+
+let buffer3;
+function paintMesh(ctx,mesh,projection,w,h,density) {
+  const W=Math.round(w*density),H=Math.round(h*density);
+  if(!buffer3 || buffer3.w!==W || buffer3.h!==H) {
+    const surface=document.createElement('canvas');
+    surface.width=W;surface.height=H;
+    buffer3={w:W,h:H,surface,pixels:new ImageData(W,H),depth:new Float32Array(W*H)};
+  }
+  const {surface,pixels,depth}=buffer3;
+  const data=pixels.data;
+  depth.fill(-Infinity); data.fill(0);
+  const {vertices:v,faces}=mesh;
+  const {c,s,ce,se,scale,cx,cy}=projection;
+  const a=new Float64Array(v.length);
+  for(let n=0;n<v.length;n+=8) {
+    const u=v[n]*c-v[n+1]*s,t=v[n]*s+v[n+1]*c;
+    a[n]=(cx+u*scale)*density;a[n+1]=(cy+(t*se-v[n+2]*ce)*scale)*density;
+    a[n+2]=t*ce+v[n+2]*se;
+    for(let j=3;j<8;j++) a[n+j]=v[n+j];
+  }
+  // Scanline spans, with affine depth, lighting and texture coordinates.
+  for(const face of faces) {
+    let i=face[0]*8,j=face[1]*8,k=face[2]*8;
+    if(a[i+1]>a[j+1]) [i,j]=[j,i];
+    if(a[j+1]>a[k+1]) [j,k]=[k,j];
+    if(a[i+1]>a[j+1]) [i,j]=[j,i];
+    const x0=a[i],y0=a[i+1],x1=a[j],y1=a[j+1],x2=a[k],y2=a[k+1];
+    const low=Math.max(0,Math.ceil(y0-.5)),high=Math.min(H,Math.ceil(y2-.5));
+    if(low>=high) continue;
+    const ux=x1-x0,uy=y1-y0,vx=x2-x0,vy=y2-y0;
+    const det=ux*vy-vx*uy;
+    if(Math.abs(det)<.00001) continue;
+    const stepU=vy/det,stepV=-uy/det;
+    const du=a[j+2]-a[i+2],dv=a[k+2]-a[i+2],dz=stepU*du+stepV*dv;
+    const tex=face[3],sample=tex?.pixels;
+    for(let y=low;y<high;y++) {
+      const py=y+.5,t=py-y0;
+      const left=x0+vx*t/vy,right=py<y1?x0+ux*t/uy:x1+(x2-x1)*(py-y1)/(y2-y1);
+      const start=Math.max(0,Math.ceil(Math.min(left,right)-.5)),end=Math.min(W,Math.ceil(Math.max(left,right)-.5));
+      let u=((start+.5-x0)*vy-t*vx)/det,vv=(t*ux-(start+.5-x0)*uy)/det;
+      let z=a[i+2]+u*du+vv*dv;
+      for(let x=start,idx=y*W+start;x<end;x++,idx++,u+=stepU,vv+=stepV,z+=dz) {
+        if(z<=depth[idx]) continue;
+        depth[idx]=z;
+        const p=idx*4,q=1-u-vv;
+        const red=q*a[i+3]+u*a[j+3]+vv*a[k+3],green=q*a[i+4]+u*a[j+4]+vv*a[k+4],blue=q*a[i+5]+u*a[j+5]+vv*a[k+5];
+        if(sample) {
+          const tx=(q*a[i+6]+u*a[j+6]+vv*a[k+6]+.5)|0,ty=(q*a[i+7]+u*a[j+7]+vv*a[k+7]+.5)|0;
+          const ip=4*(ty*tex.width+tx);
+          data[p]=sample[ip]*red/255;data[p+1]=sample[ip+1]*green/255;data[p+2]=sample[ip+2]*blue/255;
+        } else {
+          data[p]=red;data[p+1]=green;data[p+2]=blue;
+        }
+        data[p+3]=255;
+      }
+    }
+  }
+  surface.getContext('2d').putImageData(pixels,0,0);
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(surface,0,0,w,h);
+}
+
+// Optional hardware path for quick orbiting. Both renderers use exactly the
+// same triangles, colors, bitmap coordinates and orthographic projection.
+function createAccelerator() {
+  const surface=document.createElement('canvas');
+  const gl=surface.getContext('webgl2',{alpha:true,antialias:true,depth:true});
+  if(!gl) return null;
+  const program=gl.createProgram();
+  function shader(type,src) {
+    const s=gl.createShader(type);
+    gl.shaderSource(s,src);gl.compileShader(s);
+    gl.attachShader(program,s);gl.deleteShader(s);
+  }
+  shader(gl.VERTEX_SHADER,`#version 300 es
+    layout(location=0) in vec3 point;
+    layout(location=1) in vec3 light;
+    layout(location=2) in vec2 uv;
+    uniform vec4 axes;
+    uniform vec4 mapping;
+    out vec3 shade;
+    out vec2 tex;
+    void main() {
+      float across=point.x*axes.x-point.y*axes.y;
+      float away=point.x*axes.y+point.y*axes.x;
+      float down=away*axes.w-point.z*axes.z;
+      float depth=away*axes.z+point.z*axes.w;
+      gl_Position=vec4(vec2(across,down)*mapping.xy+mapping.zw,-depth/5000.0,1.0);
+      shade=light/255.0;
+      tex=uv;
+    }`);
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+    precision highp float;
+    uniform sampler2D image;
+    uniform bool textured;
+    in vec3 shade;
+    in vec2 tex;
+    out vec4 color;
+    void main() {
+      vec3 albedo=textured?texture(image,(tex+.5)/vec2(textureSize(image,0))).rgb:vec3(1.);
+      color=vec4(shade*albedo,1.);
+    }`);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS) || !gl.getContextAttributes()?.antialias) return null;
+  gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+  const axes=gl.getUniformLocation(program,'axes'),mapping=gl.getUniformLocation(program,'mapping');
+  const textured=gl.getUniformLocation(program,'textured');
+  const buffers=new Map(),textures=new Map();
+  function texture(img) {
+    if(!textures.has(img)) {
+      const t=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,t);
+      const data=img?new Uint8Array(img.pixels.buffer):new Uint8Array([255,255,255,255]);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,img?.width||1,img?.height||1,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      textures.set(img,t);
+    }
+    return textures.get(img);
+  }
+  function upload(mesh) {
+    const groups=new Map();
+    for(const [a,b,c,t] of mesh.faces) {
+      if(!groups.has(t)) groups.set(t,[]);
+      groups.get(t).push(a,b,c);
+    }
+    const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ebo=gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh.vertices),gl.STATIC_DRAW);
+    for(let i=0;i<3;i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,32,i*12);
+    }
+    const indices=new Uint32Array(mesh.faces.length*3);
+    let offset=0;
+    const batches=[];
+    for(const [t,list] of groups) {
+      indices.set(list,offset);
+      batches.push({img:texture(t),textured:!!t,count:list.length,offset:offset*4});
+      offset+=list.length;
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+    buffers.set(mesh,{vao,vbo,ebo,batches});
+  }
+  function clear() {
+    for(const b of buffers.values()) {
+      gl.deleteBuffer(b.vbo);gl.deleteBuffer(b.ebo);gl.deleteVertexArray(b.vao);
+    }
+    for(const t of textures.values()) gl.deleteTexture(t);
+    buffers.clear();textures.clear();
+  }
+  function draw(ctx,meshes,proj,w,h,density) {
+    if(gl.isContextLost()) return false;
+    const width=Math.round(w*density),height=Math.round(h*density);
+    if(surface.width!==width || surface.height!==height) {surface.width=width;surface.height=height}
+    gl.viewport(0,0,width,height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const {c,s,ce,se,scale,cx,cy}=proj;
+    gl.uniform4f(axes,c,s,ce,se);
+    gl.uniform4f(mapping,2*scale/w,-2*scale/h,2*cx/w-1,1-2*cy/h);
+    for(const mesh of meshes) {
+      if(!buffers.has(mesh)) upload(mesh);
+      const {vao,batches}=buffers.get(mesh);
+      gl.bindVertexArray(vao);
+      for(const batch of batches) {
+        gl.bindTexture(gl.TEXTURE_2D,batch.img);
+        gl.uniform1i(textured,batch.textured?1:0);
+        gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_INT,batch.offset);
+      }
+    }
+    if(gl.getError()!==gl.NO_ERROR) return false;
+    ctx.drawImage(surface,0,0,w,h);
+    return true;
+  }
+  return {draw,clear};
+}
+
+// Furniture uses the same dimensions, orientation and finishes as the plan.
+function makeModels(m,room) {
+  const {box,scope,cylinder,tube,quad,vertex,plane}=m;
+  const ivory='#f2e7ce',brass='#bc8b47',timber='#865135',dark='#303833';
+  const grain=woodSurface();
+  function timberBox(x,y,z,w,d,h,color) {
+    box(x,y,z,w,d,h,color);
+    plane([[x-w/2,y-d/2,z+h+.03],[x+w/2,y-d/2,z+h+.03],[x+w/2,y+d/2,z+h+.03],[x-w/2,y+d/2,z+h+.03]],grain,color,1.25);
+  }
+  function legs(w,d,h,r=2.6,tone=timber) {
+    for(const a of [-1,1]) for(const b of [-1,1])
+      tube([a*w/2,b*d/2,0],[a*(w/2-2),b*(d/2-2),h],r*.72,r,tone);
+  }
+  function books(x,y,z,size=1) {
+    scope(x,y,z,-6,()=>{
+      box(0,0,0,24,17,3,'#234b47');box(0,0,.4,23.9,17.1,2.1,'#e1d4b8');
+      scope(0,0,3,14,()=>{
+        box(0,0,0,19,14,2.3,'#bc6847');box(.2,0,.3,18.7,14.1,1.6,'#eddbbd');
+        box(2,0,2.3,12,10,.2,'#f1e4c6');cylinder(3,0,2.6,3,.1,'#d8a654');
+      });
+    },size,size,size);
+  }
+  function plant(x,y,z,size,pot) {
+    scope(x,y,z,0,()=>{
+      cylinder(0,0,0,11,2,shade(pot,-.3));
+      cylinder(0,0,2,12,24,pot,16,30);
+      cylinder(0,0,24,16.5,4,shade(pot,.13),16.7,30);
+      cylinder(0,0,28,14,.2,'#523321');
+      const rand=randomSequence(874);
+      for(let j=0;j<20;j++) {
+        const az=j*137.5,base=41+j*2.45,r=23+rand()*9-(j>14?7:0);
+        const tone=['#376338','#709542','#2e6240','#598338','#3b7649'][j%5];
+        scope(0,0,0,az,()=>{
+          tube([rand()*5,0,28],[r*.4,0,base+5],.8,.52,'#507133',6);
+          let old;
+          for(let q=0;q<=8;q++) {
+            const t=q/8,u=r*(.4+.6*t);
+            const v=Math.sin(Math.PI*t)*8;
+            const height=base+5+Math.sin(Math.PI*t)*10+(j>14?9:-6)*t;
+            const ids=[-1,0,1].map(side=>vertex([u,v*side,height-Math.abs(side)*v*.38],[t-.45,side*.6,.7],side<0?shade(tone,.15):tone));
+            if(old) {
+              quad(old[0],old[1],ids[1],ids[0]);quad(old[1],old[2],ids[2],ids[1]);
+            }
+            old=ids;
+          }
+        });
+      }
+    },size,size,size);
+  }
+  function pillow(x,y,z,az,size,color,stripes=false) {
+    scope(x,y,z,az,()=>{
+      box(0,0,0,size,15,size,color,7.3);
+      if(stripes) for(let j=-2;j<=2;j++) {
+        box(j*4,7.42,5,.9,.42,size-10,'#b3a78c');
+        box(j*4+1.3,7.48,5,.5,.34,size-10,'#cab994');
+      }
+    },1,1,1,19);
+  }
+  function lounge(sofa,w,d,tone) {
+    const arms=sofa?16:13, count=sofa?3:1;
+    legs(w-22,d-19,15,3.8);
+    box(0,0,11,w-3,d-3,19,shade(tone,-.21),6);
+    box(0,-d/2+8,17,w-4,17,57,shade(tone,-.08),6);
+    for(const dir of [-1,1]) {
+      box(dir*(w-arms)/2,0,13,arms,d,49,tone,6);
+      box(dir*(w-arms)/2,0,57,arms+.2,d-1,6,shade(tone,.06),2.9);
+    }
+    const a=(w-2*arms)/count;
+    for(let j=0;j<count;j++) {
+      const px=(j-(count-1)/2)*a;
+      box(px,11,27,a-1.1,d-23,17,shade(tone,.04),6.5);
+      box(px,11,35,a-.5,d-22.4,1,shade(tone,-.06),.5);
+      scope(px,-d/2+25,39,0,()=>box(0,0,0,a-1.1,19,42,shade(tone,.025),8.8),1,1,1,9);
+    }
+    if(sofa) {
+      pillow(-69,-2,43,-17,33,ivory,true);
+      pillow(70,-2,43,17,33,'#ecdaba');
+      pillow(52,10,43,9,28,'#c36e4d');
+    } else pillow(-4,-2,43,-15,29,'#f2d9a9',true);
+  }
+  for(const item of room.items) {
+    const {type,x,y,width,depth,rotation,height,color}=item;
+    if(type==='rug') continue;
+    const [,w,d,h]=catalog[type];
+    scope(x,y,0,rotation,()=>{
+      switch(type) {
+        case 'sofa': case 'chair': lounge(type==='sofa',w,d,color);break;
+        case 'coffee':
+          legs(91,40,37,3.9);
+          box(0,0,10,90,40,3,shade(color,-.12),1.2);
+          box(0,0,35,119,62,7,color,3.5);
+          plane([[-56,-27,42.1],[56,-27,42.1],[56,27,42.1],[-56,27,42.1]],grain,color,1.22);
+          books(-26,0,42,1.2);plant(21,-5,42,.35,'#f0e2c6');
+          cylinder(13,13,42,4,7,ivory);cylinder(13,13,49,3.5,.1,'#64391f');
+          break;
+        case 'side':
+          cylinder(0,0,0,16,3,shade(color,-.23));
+          cylinder(0,0,3,7,46,color,4);
+          cylinder(0,0,48,25,5,color,25,40);books(0,0,53);break;
+        case 'lamp':
+          cylinder(0,0,0,15,3,'#5b5140',14,32);cylinder(0,0,3,9,1,brass);
+          cylinder(0,0,4,1.5,124,brass,1.4);
+          cylinder(0,0,118,19,32,color,14,44);
+          cylinder(0,0,150,14,.7,shade(color,.24),14,44);
+          cylinder(0,0,150.7,12.7,.3,'#fff2c4',12.7,40);break;
+        case 'plant': plant(0,0,0,1,color);break;
+        case 'storage':
+          legs(w-19,d-14,13,3);
+          timberBox(0,0,12,w-1,d-2,58,shade(color,-.23));
+          for(const j of [-1,0,1]) {
+            const u=j*(w-2)/3;
+            box(u,d/2-.5,13,57,2,56,color,.8);
+            for(let k=-8;k<=8;k++) box(u+3*k,d/2+.6,14,.75,.4,54,shade(color,-.1));
+            box(u,d/2+1,60,11,2,1.4,brass,.5);
+          }
+          timberBox(0,0,70,w,d,4,color);
+          books(-58,-1,74);plant(61,-2,74,.47,'#d7cdb5');
+          box(0,-4,74,60,16,14,dark,2);
+          for(let u=-24;u<25;u+=2) box(u,4,76,.58,.4,10,'#57504a');
+          break;
+        case 'desk':
+          legs(115,52,71,3.6);timberBox(0,0,70,w,d,5,color);
+          box(0,1,75,43,29,1.6,'#8b9690');box(0,0,76.6,38,13,.4,dark);
+          scope(0,-13,76,0,()=>{box(0,0,0,43,1.4,28,dark);box(0,.8,1,41,.3,26,'#809b98')},1,1,1,13);
+          books(43,3,75);plant(-44,-8,75,.39,'#bb7956');break;
+        case 'dining':
+          legs(129,64,70,5);timberBox(0,0,70,w,d,5,color);
+          for(const u of [-42,42]) for(const v of [-24,24]) cylinder(u,v,75,14,1.5,'#fff3db');
+          plant(0,0,75,.48,ivory);break;
+        case 'seat':
+          legs(39,42,43,2.7);box(0,0,42,w,d,6,color,2.8);
+          for(const u of [-19,19]) cylinder(u,-20,46,2.3,37,timber);
+          box(0,-21,63,w,6,22,'#bb8151',2.8);break;
+        case 'bed':
+          legs(142,191,19,4);
+          box(0,0,15,166,210,23,timber,3);box(0,-100,9,166,9,88,timber,3);
+          box(0,4,36,161,197,22,'#eaddc3',8);
+          box(0,32,49,165,146,17,color,8);
+          box(0,-29,62,164,26,8,shade(color,.17),4);
+          box(0,69,63,164,36,7,'#be815d',3);
+          for(const u of [-39,39]) box(u,-69,55,72,41,17,'#f1e4c8',8);
+          break;
+      }
+    },width/w,depth/d,height/h);
+  }
+}
+
+let grain3;
+function woodSurface() {
+  if(grain3) return grain3;
+  const img=document.createElement('canvas');
+  img.width=450;img.height=120;
+  const c=img.getContext('2d');
+  c.drawImage(material('oak').board,0,0,450,120,0,0,450,120);
+  c.fillStyle='#fffbec72';c.fillRect(0,0,450,120);
+  return grain3=bitmap(img);
+}
+
+const wallHeight=247, rim=14;
+function surfaceTexture(w,h,draw) {
+  const img=document.createElement('canvas'),s=Math.min(3,1800/Math.max(w,h));
+  img.width=Math.ceil(w*s);img.height=Math.ceil(h*s);
+  const c=img.getContext('2d');
+  c.scale(img.width/w,img.height/h);draw(c,s);
+  return bitmap(img);
+}
+function facingWall(m,room,wall,fn) {
+  const x=wall==='right'?room.width:0,y=wall==='bottom'?room.depth:0;
+  m.scope(x,y,0,horizontal(wall)?0:90,fn,1,['bottom','left'].includes(wall)?-1:1);
+}
+function floorSurface(room) {
+  const {width:w,depth:h,items}=room;
+  return surfaceTexture(w,h,(c,s)=>{
+    c.fillStyle=finishPattern(c,room.floor,1);c.fillRect(0,0,w,h);
+    for(const i of items.filter(i=>i.type==='rug')) {
+      c.save();c.translate(i.x,i.y);c.rotate(radians(i.rotation));
+      c.shadowColor='#43240e47';c.shadowBlur=s*3;c.shadowOffsetY=1.8*s;
+      c.drawImage(pieceArt(i.type,i.color),-i.width/2,-i.depth/2,i.width,i.depth);
+      c.restore();
+    }
+    const wash=c.createLinearGradient(0,0,w*.45,h);
+    wash.addColorStop(0,'#fffada22');wash.addColorStop(1,'#6d392417');
+    c.fillStyle=wash;c.fillRect(0,0,w,h);
+    for(const o of room.openings.filter(o=>o.type==='window')) {
+      c.save();
+      const f=openingFrame(o,{left:0,top:0,width:w,depth:h,scale:1});
+      c.transform(...(f.horizontalWall?[1,0,0,f.sign,f.x,f.y]:[0,1,f.sign,0,f.x,f.y]));
+      const beam=c.createLinearGradient(0,0,60,220);
+      beam.addColorStop(0,'#fffbd524');beam.addColorStop(.58,'#fff7c861');beam.addColorStop(1,'#fffbd505');
+      c.fillStyle=beam;
+      for(let j=0;j<2;j++) {
+        const a=o.width*j/2+2,b=o.width*(j+1)/2-2;
+        c.beginPath();c.moveTo(a+12,26);c.lineTo(b+12,26);c.lineTo(b+100,223);c.lineTo(a+100,223);c.fill();
+      }
+      c.restore();
+    }
+    const shadow=document.createElement('canvas');
+    shadow.width=c.canvas.width;shadow.height=c.canvas.height;
+    const sc=shadow.getContext('2d');
+    for(const i of items.filter(i=>i.type!=='rug')) {
+      const seat=['sofa','chair','bed','storage'].includes(i.type);
+      const half=i.type==='lamp'?16:i.width*.48;
+      const back=i.type==='lamp'?16:i.depth*.48;
+      sc.save();sc.scale(s,s);sc.translate(i.x,i.y);sc.rotate(radians(i.rotation));
+      sc.fillStyle=seat?'#311803bb':'#30190978';
+      sc.beginPath();
+      if(roundItem(i)) sc.ellipse(0,0,half,back,0,0,Math.PI*2);
+      else sc.roundRect(-half,-back,half*2,back*2,8);
+      sc.fill();
+      sc.restore();
+    }
+    c.save();c.resetTransform();
+    for(const [x,y,blur,opacity] of [[11,16,14,.36],[3,4,7,.55],[0,0,3,.44]]) {
+      c.globalAlpha=opacity;c.filter='blur('+s*blur+'px)';c.drawImage(shadow,x*s,y*s);
+    }
+    c.restore();
+    // Contact shadows at the feet keep narrow legs anchored to the floor.
+    function contact(x,y,rx,ry,alpha) {
+      c.save();c.translate(x,y);c.scale(rx,ry);
+      const falloff=c.createRadialGradient(0,0,0,0,0,1);
+      falloff.addColorStop(0,'rgba(48,22,6,'+alpha+')');
+      falloff.addColorStop(.4,'rgba(48,22,6,'+alpha*.6+')');
+      falloff.addColorStop(1,'rgba(48,22,6,0)');
+      c.fillStyle=falloff;c.fillRect(-1,-1,2,2);c.restore();
+    }
+    const legs={sofa:[200,75],chair:[66,73],coffee:[91,40],storage:[159,32],
+      desk:[115,52],dining:[129,64],bed:[142,191],seat:[39,42]};
+    for(const i of items) {
+      const [,a,b]=catalog[i.type];
+      c.save();c.translate(i.x,i.y);c.rotate(radians(i.rotation));c.scale(i.width/a,i.depth/b);
+      if(legs[i.type]) {
+        const [u,v]=legs[i.type];
+        for(const sx of [-1,1]) for(const sy of [-1,1]) {
+          contact(sx*u/2,sy*v/2,8,7,.6);contact(sx*u/2+2,sy*v/2+3,10,9,.2);
+        }
+      } else if(i.type!=='rug') contact(1,2,23,22,.58);
+      c.restore();
+    }
+    for(const o of room.openings.filter(o=>o.type==='door')) {
+      const f=openingFrame(o,{left:0,top:0,width:w,depth:h,scale:1});
+      c.save();c.transform(...(f.horizontalWall?[1,0,0,f.sign,f.x,f.y]:[0,1,f.sign,0,f.x,f.y]));
+      c.filter='blur('+s*4+'px)';c.fillStyle='#31190955';c.fillRect(o.flipped?o.width-6:0,0,7,o.width);c.restore();
+    }
+    for(const [x,y,a,b] of [[0,0,18,0],[0,0,0,18],[w,0,w-18,0],[0,h,0,h-18]]) {
+      const g=c.createLinearGradient(x,y,a,b);
+      g.addColorStop(0,'#351e0c58');g.addColorStop(.27,'#301a091e');g.addColorStop(1,'#301a0900');
+      c.fillStyle=g;c.fillRect(0,0,w,h);
+    }
+  });
+}
+function roomMaterials(room) {
+  const walls={};
+  for(const wall of wallNames) {
+    const w=wallLength(wall,room),h=wallHeight;
+    walls[wall]=surfaceTexture(w,h,(c,s)=>{
+      const tone=horizontal(wall) ? .12 : .005;
+      const g=c.createLinearGradient(0,0,0,h);
+      g.addColorStop(0,shade(room.wall,tone+.14));g.addColorStop(.55,shade(room.wall,tone+.04));
+      g.addColorStop(.91,shade(room.wall,tone-.09));g.addColorStop(1,shade(room.wall,tone-.29));
+      c.fillStyle=g;c.fillRect(0,0,w,h);
+      for(const x of [0,w]) {
+        const edge=c.createLinearGradient(x,0,x===0?36:w-36,0);
+        edge.addColorStop(0,'#11181256');edge.addColorStop(.3,'#151c131a');edge.addColorStop(1,'#12190000');
+        c.fillStyle=edge;c.fillRect(0,0,w,h);
+      }
+      for(const o of wallOpenings(wall,room)) if(o.type==='window') {
+        c.fillStyle='#fffbda26';c.shadowBlur=s*38;c.shadowColor='#fffcd27d';
+        c.fillRect(o.offset,h-219,o.width,139);
+      }
+      for(const i of room.items) {
+        const distance=wallDistances(i,room)[wall];
+        if(distance>38 || i.type==='rug') continue;
+        const b=itemBox(i);
+        if(i.type==='lamp') {
+          c.save();c.filter='none';c.globalAlpha=.6;c.shadowBlur=0;
+          const x=horizontal(wall)?i.x:i.y;
+          const glow=c.createRadialGradient(x,h-135,0,x,h-135,96);
+          glow.addColorStop(0,'#ffec9591');glow.addColorStop(1,'#ffef9f00');
+          c.fillStyle=glow;c.fillRect(x-96,h-231,192,192);c.restore();
+          continue;
+        }
+        c.filter='blur('+s*13+'px)';
+        c.shadowBlur=0;
+        c.globalAlpha=clamp(.65-distance/80,.15,.65);c.fillStyle='#14201a82';
+        c.fillRect(horizontal(wall)?b.x:b.y,h-i.height*.9,horizontal(wall)?b.width:b.depth,i.height);
+      }
+    });
+  }
+  const glass=surfaceTexture(220,139,c=>{
+    const g=c.createLinearGradient(0,0,0,139);
+    g.addColorStop(0,'#93c4d2');g.addColorStop(.57,'#def0f2');
+    g.addColorStop(.9,'#fcf9e3');g.addColorStop(1,'#c9ddcd');
+    c.fillStyle=g;c.fillRect(0,0,220,139);
+    c.fillStyle='#ffffff61';
+    for(const [x,w] of [[74,18],[100,6],[183,25],[215,6]]) {
+      c.beginPath();c.moveTo(x,0);c.lineTo(x+w,0);c.lineTo(x+w-45,139);c.lineTo(x-45,139);c.fill();
+    }
+  });
+  return {floor:floorSurface(room),walls,glass};
+}
+
+function roomMesh(room,textures,near) {
+  const m=meshBuilder(),{box,scope,plane,cylinder,tube,vertex,quad}=m;
+  const {width:w,depth:d}=room;
+  const linen='#f6efdb',trim='#e1d7bc',wood='#c68b55',edge=shade(room.wall,-.15);
+  box(w/2,d/2,-20,w+rim*2,d+rim*2,18,'#c9b394');
+  box(w/2,d/2,-4,w+rim*2,d+rim*2,3,'#f1e5cc');
+  plane([[0,0,0],[w,0,0],[w,d,0],[0,d,0]],textures.floor);
+
+  for(const wall of wallNames) facingWall(m,room,wall,()=>{
+    const len=wallLength(wall,room),cut=near.includes(wall),height=cut?13:wallHeight;
+    function segment(a,b,base,top) {
+      if(b<=a || top<=base) return;
+      const x=(a+b)/2;
+      box(x,-rim/2,base-1,b-a,rim,top-base+1,room.wall);
+      if(!cut) {
+        const wallMap=textures.walls[wall];
+        const pts=[[a,top],[b,top],[b,base],[a,base]];
+        const ids=pts.map(([u,z])=>vertex([u,.03,z],null,white3,clamp(u/len,0,1)*(wallMap.width-1),(1-z/wallHeight)*(wallMap.height-1)));
+        quad(...ids,wallMap);
+      }
+      if(top===height) box(x,-rim/2,top,b-a,rim+.5,1.3,cut?shade(room.wall,.13):shade(room.wall,.29));
+      if(base===0 && top>=9) {
+        const from=Math.max(0,a),to=Math.min(len,b);
+        if(to<=from) return;
+        box((from+to)/2,1,0,to-from,2.4,8.5,trim);
+        box((from+to)/2,1,8.5,to-from,2.6,.9,linen);
+      }
+    }
+    let start=horizontal(wall)?-rim:0;
+    for(const o of wallOpenings(wall,room)) {
+      const a=o.offset,b=o.offset+o.width,mid=(a+b)/2;
+      segment(start,a,0,height);start=b;
+      if(o.type==='window') {
+        if(cut) {
+          segment(a,b,0,6);
+          box(mid,-7,6,o.width,13,2,linen);box(mid,-7,8,o.width,7,2,'#9ccdd3');
+          for(const x of [a+2,mid,b-2]) box(x,-7,8,4,13,3,linen);
+          continue;
+        }
+        segment(a,b,0,80);segment(a,b,219,height);
+        plane([[a,-7,219],[b,-7,219],[b,-7,80],[a,-7,80]],textures.glass);
+        const panes=clamp(Math.round(o.width/110),1,8);
+        for(let j=0;j<=panes;j++) box(a+j*o.width/panes,-3,79,j===0||j===panes?8:4.5,14,140,linen);
+        for(const z of [80,217]) box(mid,-3,z-3,o.width+8,15,7,linen);
+        box(mid,0,77,o.width+17,21,5,linen);
+        box(mid,2,73,o.width+9,4,4,trim);
+      } else {
+        if(!cut) {
+          segment(a,b,208,height);
+          box(mid,-5,205,o.width+9,17,7,linen);
+        }
+        box(mid,-7,-1,o.width,14,2,'#d7c2a3');
+        for(const x of [a,b]) box(x,-6,0,5,18,cut?16:210,linen);
+        // Hinge and leaf are at the same world coordinates as the drawn swing.
+        const side=o.flipped?-1:1;
+        scope(o.flipped?b:a,0,0,0,()=>{
+          box(2,o.width/2,1,4,o.width,202,wood);
+          for(const face of [-1,1]) {
+            for(const z of [14,100]) {
+              const length=z===14?69:90;
+              box(2+face*2.15,o.width/2,z,.6,o.width-18,length,'#af7647');
+              box(2+face*2.55,o.width/2,z+2,.45,o.width-22,length-4,'#c98e58');
+            }
+            tube([2+face*2,o.width-10,94],[2+face*7,o.width-10,94],2,2,'#996326');
+            tube([2+face*7,o.width-10,94],[2+face*7,o.width-21,94],1.3,1.3,'#f1be65');
+          }
+        },side);
+      }
+    }
+    segment(start,len+(horizontal(wall)?rim:0),0,height);
+    if(!horizontal(wall) && !cut) {
+      for(const end of [0,len]) box(end,-7,0,1.4,14,wallHeight,edge);
+    }
+  });
+  return m;
+}
+
+const defaultCamera=()=>({yaw:-34,pitch:40,zoom:100});
+let orbitDrag=null,sceneCache=null;
+let accelerator;
+
+function drawDollhouse(ctx,w,h) {
+  const {yaw,pitch,zoom}=ui.camera;
+  const c=Math.cos(radians(yaw)),s=Math.sin(radians(yaw));
+  const ce=Math.cos(radians(pitch)),se=Math.sin(radians(pitch));
+  const near=[];
+  if(Math.abs(s)>.00001) near.push(s>0?'right':'left');
+  if(Math.abs(c)>.00001) near.push(c>0?'bottom':'top');
+  const key=JSON.stringify(design);
+  if(accelerator===undefined) accelerator=createAccelerator();
+  if(!sceneCache || sceneCache.key!==key) {
+    accelerator?.clear();
+    const models=meshBuilder();
+    makeModels(models,design);
+    sceneCache={key,textures:roomMaterials(design),models,meshes:new Map()};
+  }
+  const meshes=sceneCache.meshes;
+  if(!meshes.has(near.join())) {
+    meshes.set(near.join(),roomMesh(design,sceneCache.textures,near));
+  }
+  const mesh=meshes.get(near.join());
+  const width=design.width,depth=design.depth;
+  const wide=width+2*rim,deep=depth+2*rim;
+  const extentX=Math.abs(c)*wide+Math.abs(s)*deep;
+  const extentY=(Math.abs(s)*wide+Math.abs(c)*deep)*se+(wallHeight+21)*ce;
+  const toolbar=ctx===pen?(w<630?128:94):24,margin=ctx===pen?(w<630?12:22):24;
+  const scale=Math.min((w-2*margin)/extentX,(h-toolbar-margin)/extentY)*zoom/100;
+  const cx=w/2-(width*c-depth*s)*scale/2;
+  const cy=(h-toolbar+margin)/2-((width*s+depth*c)*se-(wallHeight-19)*ce)*scale/2;
+  const proj={c,s,se,ce,scale,cx,cy};
+  const project=(x,y)=>[cx+(x*c-y*s)*scale,cy+((x*s+y*c)*se+20*ce)*scale];
+  ctx.save();
+  ctx.beginPath();
+  for(const [x,y] of [[-rim,-rim],[width+rim,-rim],[width+rim,depth+rim],[-rim,depth+rim]])
+    ctx.lineTo(...project(x,y));
+  ctx.closePath();
+  ctx.fillStyle='#414841';
+  ctx.shadowOffsetY=11;ctx.shadowColor='#20291f52';ctx.shadowBlur=30;ctx.fill();
+  ctx.shadowOffsetY=4;ctx.shadowColor='#38200c42';ctx.shadowBlur=9;ctx.fill();
+  ctx.restore();
+  const density=Math.min(orbitDrag?1:1.75,Math.sqrt(3600000/(w*h)));
+  if(!accelerator?.draw(ctx,[mesh,sceneCache.models],proj,w,h,Math.min(density,devicePixelRatio||1))) {
+    accelerator=null;
+    if(!mesh.full) {
+      const base=mesh.vertices.length/8;
+      const faces=sceneCache.models.faces.map(([a,b,c,t])=>[a+base,b+base,c+base,t]);
+      mesh.full={vertices:mesh.vertices.concat(sceneCache.models.vertices),faces:mesh.faces.concat(faces)};
+    }
+    paintMesh(ctx,mesh.full,proj,w,h,density);
+  }
+  if(ctx!==pen) return;
+  canvas.style.cursor=orbitDrag?'grabbing':'grab';
+  canvas.setAttribute('aria-label','3D view of '+design.name+', '+formatLength(width)+' by '+formatLength(depth)+'. Drag to orbit.');
+  $('zoomLevel').textContent=zoom+'%';
+  $('zoomOut').disabled=zoom<=50;
+  $('zoomIn').disabled=zoom>=250;
+  $('tiltUp').disabled=pitch>=78;
+  $('tiltDown').disabled=pitch<=18;
+}
+function updateMode() {
+  document.body.classList.toggle('three',ui.three);
+  $('view2d').setAttribute('aria-pressed',String(!ui.three));
+  $('view3d').setAttribute('aria-pressed',String(ui.three));
+  $('orbitTools').hidden=$('orbitInfo').hidden=!ui.three;
+  $('orbitDimensions').textContent=fixed(design.width)+' × '+formatLength(design.depth);
+}
+function setMode(three) {
+  finishEdit();
+  ui.three=three;
+  orbitDrag=null;
+  showIssues(false);
+  showNotice('');
+  render();
+}
+function turn(yaw,pitch) {
+  ui.camera.yaw=(ui.camera.yaw+yaw)%360;
+  ui.camera.pitch=clamp(ui.camera.pitch+pitch,18,78);
+  drawPlan();
+}
+function bindOrbit() {
+  $('view3d').onclick=()=>setMode(true);
+  $('view2d').onclick=()=>setMode(false);
+  $('turnLeft').onclick=()=>turn(-45,0);
+  $('turnRight').onclick=()=>turn(45,0);
+  $('tiltUp').onclick=()=>turn(0,10);
+  $('tiltDown').onclick=()=>turn(0,-10);
+  $('resetView').onclick=()=>{ui.camera=defaultCamera();drawPlan()};
+  canvas.addEventListener('pointerdown',e=>{
+    if(!ui.three || e.button!==0) return;
+    e.preventDefault();
+    orbitDrag={id:e.pointerId,x:e.clientX,y:e.clientY,...ui.camera};
+    if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor='grabbing';
+  });
+  window.addEventListener('pointermove',e=>{
+    if(orbitDrag?.id!==e.pointerId) return;
+    const dx=e.clientX-orbitDrag.x,dy=e.clientY-orbitDrag.y;
+    ui.camera.yaw=(orbitDrag.yaw+dx*240/canvas.clientWidth)%360;
+    ui.camera.pitch=clamp(orbitDrag.pitch+dy*.2,18,78);
+    drawPlan();
+  });
+  for(const event of ['pointerup','pointercancel']) window.addEventListener(event,e=>{
+    if(orbitDrag?.id!==e.pointerId) return;
+    orbitDrag=null;drawPlan();
+  });
+  canvas.addEventListener('wheel',e=>{
+    if(!ui.three || e.ctrlKey || !e.deltaY) return;
+    e.preventDefault();
+    zoomTo(ui.camera.zoom-Math.sign(e.deltaY)*10);
+  },{passive:false});
+  window.addEventListener('keydown',e=>{
+    if(!ui.three || e.target instanceof HTMLInputElement || e.altKey || e.ctrlKey || e.metaKey) return;
+    const id={ArrowLeft:'turnLeft',ArrowRight:'turnRight',ArrowUp:'tiltUp',ArrowDown:'tiltDown',Escape:'view2d'}[e.key];
+    if(id) { e.preventDefault();$(id).click() }
+  });
+}
+
+// Each layout has its own edit history. Only the designs and display unit are saved.
+const storageKey='nookrill.v1:'+location.pathname+(window===window.top?'':':embedded');
+let active='A',slots={},saveMessage='Ready',pendingAction=null;
+const otherLayout=()=>active==='A'?'B':'A';
+const slot=room=>({room,undo:[],redo:[]});
+const roomFor=letter=>letter===active?design:slots[letter]?.room;
+
+function exampleDesign() {
+  const room={...clone(defaults),width:500,depth:400,openings:[
+    {id:'door-1',type:'door',wall:'bottom',width:90,offset:45,flipped:false},
+    {id:'window-1',type:'window',wall:'top',width:220,offset:140,flipped:false}
+  ]};
+  room.items=withRoom(room,()=>furnishedItems());
+  return room;
+}
+// Offscreen drawing must never change selection, history or the active layout.
+function withRoom(room,draw) {
+  const previous=design,view=ui;
+  try {
+    design=room;
+    ui={...initialView(),feet:view.feet,grid:false};
+    return draw();
+  } finally {design=previous;ui=view}
+}
+
+function projectState() {
+  const alternate=roomFor(otherLayout());
+  return clone(alternate?{...design,activeLayout:active,alternate}:design);
+}
+function projectFile() {
+  return {app:'Nookrill',version:1,active,unit:suffix(),
+    layouts:{A:roomFor('A'),B:roomFor('B')??null}};
+}
+function storageStatus(text) {
+  saveMessage=text;
+  $('saveState').textContent=text;
+  $('storageStatus').textContent=text;
+}
+function saveLocal() {
+  slots[active].room=design;
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(projectFile()));
+    storageStatus('Saved locally');
+  } catch {
+    storageStatus('Local save unavailable');
+  }
+}
+function updateProjectControls() {
+  for(const letter of ['A','B']) $('layout'+letter).setAttribute('aria-pressed',String(active===letter));
+  $('layoutB').title=slots.B?'Switch to layout B':'Create B from layout A';
+  const label='Copy to '+otherLayout();
+  $('copyLayout').querySelector('span').textContent=label;
+  $('copyLayout').setAttribute('aria-label',label);
+  $('copyLayout').title='Copy layout '+active+' to '+otherLayout();
+  $('exportCaption').textContent='Floor plan · Layout '+active;
+  $('saveLayout').hidden=!slots.B;
+  $('saveLayout').querySelector('span').textContent='Save layout '+active+' only';
+}
+function useSlot(letter,options={}) {
+  active=letter;
+  const target=slots[letter];
+  undoStack=target.undo;redoStack=target.redo;
+  displayRoom(target.room,options);
+}
+function setProject(rooms,letter,feet=false,persist=true) {
+  finishEdit(true);
+  closeProjectUI();
+  slots={A:slot(rooms.A),B:rooms.B?slot(rooms.B):null};
+  useSlot(letter,{feet});
+  if(persist) saveLocal();
+}
+function loadDesign(value={}) {
+  const {activeLayout,alternate,...room}=value||{};
+  const current=normalizedRoom(room);
+  const other=alternate?normalizedRoom(alternate):null;
+  const useB=other && activeLayout==='B';
+  setProject({A:useB?other:current,B:useB?current:other},useB?'B':'A');
+}
+function switchLayout(letter,copy=false) {
+  finishEdit();
+  closeProjectUI();
+  if(letter===active) return;
+  const {feet,grid,snap,three,camera}=ui;
+  slots[active].room=design;
+  if(copy || !slots[letter]) slots[letter]=slot(clone(design));
+  useSlot(letter,{feet,grid,snap,three,camera:{...camera}});
+  saveLocal();
+}
+
+function checkFile(data) {
+  function require(ok) { if(!ok) throw new Error('Invalid project') }
+  const record=o=>o && typeof o==='object' && !Array.isArray(o);
+  const number=(n,min,max)=>Number.isFinite(n) && n>=min && n<=max;
+  const color=s=>typeof s==='string' && validHex(s);
+  function checkedRoom(r) {
+    require(record(r) && typeof r.name==='string' && r.name.trim() && r.name.length<=36);
+    require(number(r.width,...limits) && number(r.depth,...limits));
+    require(color(r.wall) && finishes.some(f=>f.id===r.floor));
+    require(Array.isArray(r.items) && r.items.length<=300 && Array.isArray(r.openings) && r.openings.length<=400);
+    const ids=new Set();
+    function checkId(o) {
+      require(typeof o.id==='string' && new RegExp('^'+o.type+'-[1-9][0-9]{0,5}$').test(o.id) && !ids.has(o.id));
+      ids.add(o.id);
+    }
+    const items=r.items.map(i=>{
+      require(record(i) && typeof i.type==='string' && Object.hasOwn(catalog,i.type));
+      checkId(i);
+      require(number(i.width,1,3000) && number(i.depth,1,3000) && number(i.height,.1,500));
+      require(number(i.x,0,r.width) && number(i.y,0,r.depth) && color(i.color));
+      require(Number.isInteger(i.rotation) && i.rotation>=0 && i.rotation<360);
+      const size=footprint(i);
+      require(size.width<=r.width+.001 && size.depth<=r.depth+.001);
+      const {id,type,x,y,width,depth,rotation,height,color:finish}=i;
+      return {type,x,y,rotation,width,depth,height,color:finish.toUpperCase(),id};
+    });
+    const openings=r.openings.map(o=>{
+      require(record(o) && ['door','window'].includes(o.type) && wallNames.includes(o.wall));
+      checkId(o);
+      const {id,type,wall,width,offset,flipped}=o;
+      require(number(width,minWidth(type),Math.min(wallLength(wall,r),widthLimit(o,r))));
+      require(number(offset,0,rounded(wallLength(wall,r)-width)) && typeof flipped==='boolean');
+      return {id,type,wall,width,offset,flipped};
+    });
+    for(const wall of wallNames) {
+      let end=0;
+      for(const o of wallOpenings(wall,{openings})) {
+        require(o.offset>=end);end=rounded(o.offset+o.width+jamb);
+      }
+    }
+    return {name:r.name.trim(),width:r.width,depth:r.depth,wall:r.wall.toUpperCase(),floor:r.floor,items,openings};
+  }
+  require(record(data) && data.app==='Nookrill' && data.version===1 && record(data.layouts));
+  require(['A','B'].includes(data.active) && ['m','ft'].includes(data.unit));
+  const A=checkedRoom(data.layouts.A);
+  const B=data.layouts.B===null?null:checkedRoom(data.layouts.B);
+  require(data.active==='A' || B);
+  return {rooms:{A,B},letter:data.active,feet:data.unit==='ft'};
+}
+function startProject() {
+  let stored;
+  try {stored=localStorage.getItem(storageKey)}
+  catch {storageStatus('Local save unavailable')}
+  if(stored) {
+    try {
+      const file=checkFile(JSON.parse(stored));
+      setProject(file.rooms,file.letter,file.feet,false);
+      storageStatus('Saved locally');
+      return;
+    } catch { storageStatus('Could not restore local save') }
+  }
+  setProject({A:exampleDesign()},'A',false,false);
+  if(saveMessage==='Ready') storageStatus('Autosave on');
+}
+
+function toggleProject(open) {
+  $('projectMenu').hidden=!open;
+  $('project').setAttribute('aria-expanded',String(open));
+}
+function closeProjectUI() {
+  toggleProject(false);
+  for(const id of ['comparison','confirmDialog']) if($(id).open) $(id).close();
+  pendingAction=null;
+}
+function promptAction(question,detail,label,action) {
+  $('question').textContent=question;
+  $('questionDetail').textContent=detail;
+  $('confirmAction').textContent=label;
+  $('cancelAction').hidden=!action;
+  pendingAction=action;
+  $('confirmDialog').showModal();
+}
+function download(name,url) {
+  const link=document.createElement('a');
+  link.href=url;link.download=name;
+  document.body.append(link);link.click();link.remove();
+}
+function saveProjectFile(single=false) {
+  finishEdit();
+  const project=projectFile();
+  if(single) {
+    project.layouts={A:design,B:null};
+    project.active='A';
+  }
+  const file=JSON.stringify(project,null,2);
+  const url=URL.createObjectURL(new Blob([file],{type:'application/json'}));
+  download(single?'Nookrill-layout-'+active+'.json':'Nookrill-project.json',url);
+  setTimeout(()=>URL.revokeObjectURL(url),15000);
+}
+async function openFile(input) {
+  const file=input.files[0];input.value='';
+  if(!file) return;
+  try {
+    if(file.size>2*1024*1024) throw new Error('File too large');
+    const project=checkFile(JSON.parse(await file.text()));
+    promptAction('Open this project?',project.rooms.A.name+' · '+(project.rooms.B?'Two layouts':'One layout')+
+      '. This replaces the current project and its local save.','Open project',()=>setProject(project.rooms,project.letter,project.feet));
+  } catch {
+    promptAction('Couldn’t open the file','Choose a valid Nookrill JSON project. Your current layouts are unchanged.','OK');
+  }
+}
+function bindProject() {
+  window.addEventListener('pagehide',()=>{if(editing) finishEdit()});
+  $('project').onclick=()=>{finishEdit();toggleProject($('projectMenu').hidden)};
+  $('projectMenu').addEventListener('click',e=>{ if(e.target.closest('button')) toggleProject(false) });
+  document.addEventListener('pointerdown',e=>{if(!$('projectWrap').contains(e.target)) toggleProject(false)});
+  document.addEventListener('keydown',e=>{
+    if(document.querySelector('dialog[open]')) {e.stopImmediatePropagation();return}
+    if(e.key==='Escape' && !$('projectMenu').hidden) {
+      toggleProject(false);$('project').focus();e.stopImmediatePropagation();return;
+    }
+    if(e.ctrlKey||e.metaKey) {
+      const id={s:'saveProject',o:'openProject',p:'printPlan'}[e.key.toLowerCase()];
+      if(id) {e.preventDefault();$(id).click()}
+    }
+  },true);
+  $('confirmAction').onclick=()=>{const fn=pendingAction;closeProjectUI();fn?.()};
+  $('cancelAction').onclick=closeProjectUI;
+  $('closeCompare').onclick=closeProjectUI;
+  for(const letter of ['A','B']) $('layout'+letter).onclick=()=>switchLayout(letter);
+  $('copyLayout').onclick=()=>{
+    const dest=otherLayout();
+    if(!slots[dest]) return switchLayout(dest,true);
+    promptAction('Replace layout '+dest+'?', 'This copies layout '+active+' over layout '+dest+
+      ' and clears the previous edit history for '+dest+'.','Copy to '+dest,()=>switchLayout(dest,true));
+  };
+  $('compare').onclick=()=>openComparison(ui.three);
+  $('compare2d').onclick=()=>openComparison(false);
+  $('compare3d').onclick=()=>openComparison(true);
+  $('saveProject').onclick=()=>saveProjectFile();
+  $('saveLayout').onclick=()=>saveProjectFile(true);
+  $('openProject').onclick=()=>$('importProject').click();
+  $('importProject').onchange=e=>openFile(e.target);
+  $('exportPNG').onclick=()=>{prepareSheet();download('Nookrill-layout-'+active+'.png',$('printSheet').toDataURL('image/png'))};
+  $('printPlan').onclick=()=>{prepareSheet();window.print()};
+  window.addEventListener('beforeprint',prepareSheet);
+  const replaces='This replaces both layouts and the local save. Save a project file first to keep a copy.';
+  $('newRoom').onclick=()=>promptAction('Start an empty room?',replaces,'Start empty',()=>loadDesign(defaults));
+  $('exampleRoom').onclick=()=>promptAction('Open the furnished example?',replaces,'Open example',()=>loadDesign(exampleDesign()));
+  $('clearSaved').onclick=()=>promptAction('Clear the local save?',
+    'Your current layouts stay open. The next edit saves them again.','Clear save',()=>{
+      try {localStorage.removeItem(storageKey);storageStatus('Local save cleared')}
+      catch {storageStatus('Local save unavailable')}
+    });
+}
+
+// Independent plan rendering for comparison, printing, and PNG. No edit handles.
+function planBounds(room) {
+  let left=-rim,top=-rim,right=room.width+rim,bottom=room.depth+rim;
+  for(const item of room.items) {
+    const b=itemBox(item);
+    left=Math.min(left,b.x);top=Math.min(top,b.y);
+    right=Math.max(right,b.x+b.width);bottom=Math.max(bottom,b.y+b.depth);
+  }
+  return {left,top,width:right-left,depth:bottom-top};
+}
+function planScale(room,w,h,compact=false) {
+  const b=planBounds(room);
+  const margin=compact?38:94;
+  return Math.min((w-margin)/b.width,(h-margin)/b.depth);
+}
+function planImage(ctx,w,h,background,scale=planScale(design,w,h),compact=false) {
+  const bounds=planBounds(design);
+  const offset=compact?0:18;
+  const f={w,h,small:false,dim:48,scale,background,wall:rim*scale,
+    width:design.width*scale,depth:design.depth*scale,
+    left:(w-bounds.width*scale)/2+offset-bounds.left*scale,
+    top:(h-bounds.depth*scale)/2+offset-bounds.top*scale};
+  ctx.save();
+  ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
+  drawRoom(ctx,f);drawOpenings(ctx,f);
+  if(design.items.length) drawItems(ctx,f);
+  else drawRoomLabel(ctx,f);
+  if(!compact) drawMeasurements(ctx,f);
+  ctx.restore();
+  return scale;
+}
+function paintName(hex) {return Object.keys(paints).find(k=>paints[k]===hex) || hex}
+function floorName(room) {return finishes.find(f=>f.id===room.floor).label}
+function makeElement(tag,content='',style='') {
+  const el=document.createElement(tag);el.className=style;el.textContent=content;return el;
+}
+function openComparison(three=false) {
+  finishEdit();
+  const dialog=$('comparison'),cards=$('comparisonCards');
+  $('compare2d').setAttribute('aria-pressed',String(!three));
+  $('compare3d').setAttribute('aria-pressed',String(three));
+  cards.replaceChildren();
+  const compact=window.innerWidth<=630;
+  const scale=Math.min(...['A','B'].map(roomFor).filter(Boolean).map(r=>planScale(r,560,490,compact)));
+  const camera={...ui.camera,zoom:100};
+  for(const letter of ['A','B']) {
+    const room=roomFor(letter),current=letter===active;
+    const card=makeElement('article','',current?'current':'');
+    const heading=makeElement('h2','Layout '+letter);
+    if(current) heading.append(makeElement('small','Active'));
+    card.append(heading);cards.append(card);
+    if(!room) {
+      const blank=makeElement('div','','blank-card');
+      const icon=makeElement('i');icon.dataset.icon='copy';
+      blank.append(icon,makeElement('strong','Try another layout'),makeElement('p','Make a copy of A and rearrange it here.'));
+      const copy=makeElement('button','Copy A to B');copy.id='compareCopy';copy.onclick=()=>switchLayout('B',true);
+      blank.append(copy);card.append(blank);installIcons(card);continue;
+    }
+    const preview=makeElement('canvas');
+    preview.id='preview'+letter;preview.width=1120;preview.height=980;
+    preview.setAttribute('aria-label',(three?'3D':'Floor plan')+' preview of layout '+letter);
+    card.append(preview);
+    const ctx=preview.getContext('2d');
+    withRoom(room,()=>{
+      if(three) {
+        ui.camera=camera;
+        ctx.fillStyle='#f0f3ef';ctx.fillRect(0,0,1120,980);
+        drawDollhouse(ctx,1120,980);
+      } else {
+        ctx.scale(2,2);
+        planImage(ctx,560,490,'#f0f3ef',scale,compact);
+      }
+      const details=makeElement('div','','details');
+      details.append(makeElement('strong',room.name),makeElement('span',formatLength(room.width)+' × '+formatLength(room.depth)+' · '+areaText()));
+      const finishesRow=makeElement('span',floorName(room)+' · '+paintName(room.wall),'finish-line');
+      const sample=makeElement('i');sample.style.backgroundColor=room.wall;finishesRow.prepend(sample);
+      details.append(finishesRow);
+      const issues=layoutProblems(room);
+      const count=room.items.length;
+      const stats=makeElement('div','','stats');
+      stats.append(makeElement('span',count+(count===1?' piece':' pieces')),
+        makeElement('span',issues.length?issues.length+(issues.length===1?' issue':' issues'):'All clear',issues.length?'issue':'clear'));
+      details.append(stats);card.append(details);
+    });
+    const use=makeElement('button','Use layout '+letter);
+    use.id='use'+letter;use.onclick=()=>{switchLayout(letter);setMode(three)};
+    card.append(use);
+  }
+  if(!dialog.open) dialog.showModal();
+  dialog.scrollTop=0;
+}
+
+let lastSheet='';
+function prepareSheet() {
+  finishEdit();
+  const key=active+suffix()+JSON.stringify(design);
+  if(key===lastSheet) return;
+  const sheet=$('printSheet'),w=1200,h=840;
+  sheet.width=w*3;sheet.height=h*3;
+  const ctx=sheet.getContext('2d');
+  ctx.scale(3,3);
+  const ink='#1c302e',teal='#0c645a',muted='#50645f';
+  function text(value,x,y,size=17,weight=500,tone=ink,align='left',max=900) {
+    ctx.fillStyle=tone;ctx.font=weight+' '+size+'px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign=align;ctx.textBaseline='middle';
+    let line=String(value);
+    while(line.length>2 && ctx.measureText(line).width>max) line=line.slice(0,-2)+'…';
+    ctx.fillText(line,x,y);
+  }
+  function rule(x,y,length) {
+    ctx.fillStyle='#cfdbd4';ctx.fillRect(x,y,length,1.3);
+  }
+  withRoom(design,()=>{
+    ctx.fillStyle='white';ctx.fillRect(0,0,w,h);
+    text(design.name,40,52,34,650,ink,'left',740);
+    text('Layout '+active,1160,52,24,600,teal,'right');
+    rule(40,93,1120);
+    ctx.save();ctx.translate(24,103);
+    const scale=planImage(ctx,810,645,'white');
+    ctx.restore();
+    const left=866,right=1160;
+    ctx.fillStyle='#dae2dc';ctx.fillRect(840,122,1.3,612);
+    const row=(name,value,y)=>{
+      text(name,left,y,16,450,muted,'left',136);text(value,right,y,16,600,ink,'right',153);
+    };
+    text('Room',left,138,20,650,teal);
+    row('Dimensions',fixed(design.width)+' × '+formatLength(design.depth),178);
+    row('Floor area',areaText(),210);row('Floor finish',floorName(design),242);
+    row('Wall color',paintName(design.wall),274);
+    rule(left,304,right-left);
+    const opens=design.openings;
+    text('Openings ('+opens.length+')',left,337,20,650,teal);
+    let y=374;
+    if(!opens.length) {text('None',left,y,16,450,muted);y+=29}
+    for(const o of opens.slice(0,4)) {
+      row(openingName(o),titleCase(o.wall)+' · '+formatLength(o.width),y);y+=29;
+    }
+    if(opens.length>4) {text('+'+(opens.length-4)+' more',left,y,15,450,muted);y+=29}
+    rule(left,y,right-left);
+    text('Furniture ('+design.items.length+')',left,y+32,20,650,teal);y+=67;
+    const items=[...design.items].sort(bottomFirst).reverse();
+    if(!items.length) text('Unfurnished',left,y,16,450,muted);
+    for(let i=0;i<items.length;i++) {
+      if(y>719 && i<items.length-1) {text('+'+(items.length-i)+' more',left,y,15,450,muted);break}
+      const item=items[i];
+      row(itemName(item),fixed(item.width)+' × '+formatLength(item.depth),y);y+=25;
+    }
+    rule(40,759,1120);
+    text('Nookrill',40,799,23,700,teal);
+    const unit=cmPerUnit(),ticks=[.1,.2,.5,1,2,3,5,10,20,50].filter(n=>n*unit*scale<=166);
+    const length=ticks.at(-1)||.1;
+    const lengthPx=length*unit*scale;
+    ctx.fillStyle=ink;ctx.fillRect(650-lengthPx,800,lengthPx,1.6);
+    for(const d of [0,.5,1]) ctx.fillRect(649.5-lengthPx*d,793,1.6,9);
+    text(length+' '+suffix(),665,798,15,600);
+    const n=layoutProblems(design).length;
+    text(n?n+(n===1?' layout issue':' layout issues'):'Floor plan',1160,799,16,600,n?'#a43520':muted,'right');
+  });
+  lastSheet=key;
+}
+
+const $=id=>document.getElementById(id);
+const clone=value=>JSON.parse(JSON.stringify(value));
+const defaults={name:'Living room',width:480,depth:360,wall:paints.Spruce,floor:'oak',items:[],openings:[]};
+const initialView=()=>({feet:false,grid:true,zoom:100,panX:0,panY:0,opening:null,item:null,catalog:false,snap:true,three:false,camera:defaultCamera()});
+let undoStack=[], redoStack=[];
+let ui=initialView(), design=clone(defaults), editing=null;
+
+const icons={
+  folder:'M2 7V5a1 1 0 0 1 1-1h6l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Zm0 3h20',
+  save:'M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm3 18v-8h10v8M7 3v5h8V3',
+  print:'M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zm11-2.5h1',
+  image:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+  compare:'M3 4h7v16H3zm11 0h7v16h-7z',
+  cube:'m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5M12 12v10',
+  drag:'M7 8v-3a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-5a1.6 1.6 0 0 1 3.2 0v6-3a1.6 1.6 0 0 1 3.2 0v6c0 5-2 8-7 8-3 0-5-2-7-5l-3-5c-1-2 1-3 3-1L7 13Z',
+  left:'M4 10a8.4 8.4 0 1 1 1.5 7M4 4v6h6',
+  right:'M20 10a8.4 8.4 0 1 0-1.5 7M20 4v6h-6',
+  up:'m5 15 7-7 7 7', down:'m5 9 7 7 7-7',
+  ok:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-13 0 3 3 5-6',
+  warning:'m10.5 4-8 14a1.7 1.7 0 0 0 1.5 2.5h16a1.7 1.7 0 0 0 1.5-2.5l-8-14a1.7 1.7 0 0 0-3 0ZM12 9v4m0 3v.4',
+  close:'m6 6 12 12M6 18 18 6',
+  sofa:'M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M3 19v-7a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v7ZM6 19v2m12-2v2',
+  spark:'m10 4 2.4 6.6L19 13l-6.6 2.4L10 22l-2.4-6.6L1 13l6.6-2.4ZM19 2v6m-3-3h6',
+  layers:'m2 8 10-5 10 5-10 5Zm0 4 10 5 10-5M2 16l10 5 10-5',
+  rotate:'M4 10a8 8 0 1 1 1.5 7M4 4v6h6',
+  copy:'M9 8h10a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H10a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1ZM4 15H3V4a1 1 0 0 1 1-1h11v1',
+  room:'M3 9V3h18v18H10m-7 0V11m0 10h3M3 9h6m6 12v-6',
+  door:'M2 21h20M5 21V3h14v18M6 4l9 3v14m-3-8v1',
+  window:'M3 4h18v16H3zM12 4v16M3 11h18',
+  addDoor:'M2 21h19M5 21V3h12v5M6 4l7 3v14m-3-8v1m9-3v7m-3.5-3.5h7',
+  addWindow:'M11 20H3V4h17v6M11 4v16M3 11h12m4 3v7m-3.5-3.5h7',
+  list:'M3 5h3v3H3zM3 11h3v3H3zM3 17h3v3H3zM10 6.5h11m-11 6h11m-11 6h11',
+  flip:'M12 2v3m0 5v4m0 5v3M4 5l5 4v7l-5 3ZM20 5l-5 4v7l5 3Z',
+  center:'M12 3v18M2 12h7l-3-3m3 3-3 3m16-3h-7l3-3m-3 3 3 3',
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7',
+  undo:'M9 5 3 11l6 6M4 11h10a6 6 0 0 1 6 6v2',
+  redo:'m15 5 6 6-6 6M20 11H10a6 6 0 0 0-6 6v2',
+  pencil:'m15 5 4 4M4 16l13-13a2 2 0 0 1 2.8 0L21 4.2a2 2 0 0 1 0 2.8L8 20l-5 1Z',
+  grid:'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
+  plus:'M5 12h14M12 5v14', minus:'M5 12h14', check:'m5 12 4.5 4.5L19 7',
+  fit:'M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5',
+  dimensions:'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3',
+  boards:'M3 4h18v16H3zM3 9h18M3 15h18M9 4v5m6 0v6m-7 0v5',
+  paint:'M4 3h13v6H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM17 6h3a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-8v3m-2 0h4v5a2 2 0 1 1-4 0z',
+  pipette:'M14 6 17 3a3 3 0 0 1 4 4l-3 3m-6-5 7 7M14 7 4 17v3h3l10-10M4 20l-1 1'
+};
+function installIcons(root=document) {
+  for (const el of root.querySelectorAll('[data-icon]')) {
+    el.setAttribute('aria-hidden','true');
+    el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[el.dataset.icon]+'"/></svg>';
+  }
+}
+
+function makeOptions() {
+  for (const {id,label} of finishes) {
+    const b=document.createElement('button');
+    b.id='floor-'+id;
+    b.dataset.floor=id;
+    b.innerHTML='<canvas aria-hidden="true" width="270" height="126"></canvas><i data-icon="check"></i><span>'+label+'</span>';
+    const ctx=b.firstElementChild.getContext('2d');
+    ctx.fillStyle=finishPattern(ctx,id,id==='terrazzo'?3:1.55);
+    ctx.fillRect(0,0,270,126);
+    b.onclick=()=>change({floor:id});
+    $('floors').append(b);
+  }
+  for (const [label,hex] of Object.entries(paints)) {
+    const b=document.createElement('button');
+    b.id='wall-'+label.toLowerCase();
+    b.dataset.hex=hex;
+    b.title=label;
+    b.setAttribute('aria-label',label);
+    b.style.setProperty('--paint',hex);
+    b.style.color=['Spruce','Ink','Slate','Olive','Clay','Harbor'].includes(label)?'white':'#1c302e';
+    b.innerHTML='<i data-icon="check"></i>';
+    b.onclick=()=>change({wall:hex});
+    $('swatches').append(b);
+  }
+}
+
+const cmPerUnit=()=>ui.feet?30.48:100;
+const fixed=cm=>(cm/cmPerUnit()).toFixed(2);
+const suffix=()=>ui.feet?'ft':'m';
+const formatLength=cm=>fixed(cm)+' '+suffix();
+const areaText=()=>(design.width*design.depth/cmPerUnit()**2).toFixed(2)+' '+suffix()+'²';
+const rounded=n=>Math.round(n*10000)/10000;
+const limits=[100,3000];
+const validHex=value=>/^#[0-9A-F]{6}$/i.test(value);
+
+function updateControls() {
+  const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
+  $('undo').disabled=!undoStack.length && !editing;
+  $('redo').disabled=!redoStack.length;
+  $('roomName').textContent=design.name;
+  if (editing?.id!=='name') $('name').value=design.name;
+  pressed($('metric'),!ui.feet);
+  pressed($('feet'),ui.feet);
+  pressed($('grid'),ui.grid);
+  for (const key of ['width','depth']) {
+    const input=$(key);
+    if (editing?.id!==key) input.value=fixed(design[key]);
+    input.title='Enter '+fixed(roomMinimum(key))+' to '+fixed(limits[1])+' '+suffix();
+    input.style.width=Math.max(3.6,input.value.length-.3)+'ch';
+    $(key+'Minus').disabled=design[key]<=roomMinimum(key);
+    $(key+'Plus').disabled=design[key]>=limits[1];
+  }
+  for (const unit of document.querySelectorAll('.unit')) unit.textContent=suffix();
+  $('area').textContent=areaText();
+  for (const el of $('floors').children) pressed(el,el.dataset.floor===design.floor);
+  for (const el of $('swatches').children) pressed(el,el.dataset.hex===design.wall);
+  if (editing?.id!=='wallColor') $('wallColor').value=design.wall;
+  if (editing?.id!=='wallHex') $('wallHex').value=design.wall;
+  $('colorName').textContent=Object.keys(paints).find(k=>paints[k]===design.wall) || 'Custom';
+  updateOpeningControls();
+  updateFurnitureControls();
+  updateMode();
+  updateProjectControls();
+}
+function render() { updateControls(); drawPlan() }
+
+function checkpoint(before) {
+  if (JSON.stringify(before)===JSON.stringify(design)) return;
+  undoStack.push(before);
+  if (undoStack.length>100) undoStack.shift();
+  redoStack.length=0;
+  saveLocal();
+}
+
+function change(patch) {
+  finishEdit();
+  const before=clone(design);
+  Object.assign(design,patch);
+  checkpoint(before);
+  render();
+}
+
+function historyMove(from,to) {
+  finishEdit();
+  if (!from.length) return;
+  to.push(clone(design));
+  design=from.pop();
+  saveLocal();
+  render();
+}
+
+// Update a valid typed value immediately. A whole edit is one undo operation.
+function readField(id) {
+  const text=$(id).value.trim();
+  if (itemFields.includes(id)) return readItemField(id,text,editing.before);
+  if (id==='name') return text ? {name:text} : null;
+  if (id==='wallColor' || id==='wallHex') {
+    const wall=('#'+text.replace(/^#/,'')).toUpperCase();
+    return validHex(wall) ? {wall} : null;
+  }
+  if (!/^(?:\d+(?:[.,]\d{0,2})?|[.,]\d{1,2})$/.test(text)) return null;
+  const amount=Number(text.replace(',','.'));
+  const base=editing.before;
+  const o=id.startsWith('opening')?base.openings.find(item=>item.id===ui.opening):null;
+  if (!o && id.startsWith('opening')) return null;
+  const [lo,hi]=o ? openingRange(o,id,base) : [roomMinimum(id),limits[1]];
+  if (amount<Number(fixed(lo)) || amount>Number(fixed(hi))) return null;
+  const original=o?openingFieldValue(o,id):base[id];
+  const cm=amount===Number(fixed(original))?original:clamp(rounded(amount*cmPerUnit()),lo,hi);
+  return o?editOpening(id,cm,base):resizeRoom(id,cm,base);
+}
+function previewEdit(id) {
+  if (editing && editing.id!==id) finishEdit();
+  if (!editing) editing={id,before:clone(design)};
+  const patch=readField(id);
+  $(id).setAttribute('aria-invalid',String(!patch));
+  if (patch) Object.assign(design,patch);
+  render();
+}
+function finishEdit(cancel=false) {
+  if (!$('name').hidden) {
+    $('name').hidden=true;
+    $('rename').hidden=false;
+  }
+  if (!editing) return;
+  const {before,id}=editing;
+  const valid=!!readField(id);
+  editing=null;
+  if (cancel || !valid) {
+    design=before;
+    if (!cancel && $(id).title) showNotice($(id).title+'.');
+  }
+  else checkpoint(before);
+  $(id).removeAttribute('aria-invalid');
+  render();
+}
+
+function step(key,direction) {
+  finishEdit();
+  const delta=ui.feet?7.62:10;
+  if (key.startsWith('opening')) {
+    const o=selectedOpening();
+    if (!o) return;
+    const cm=clamp(rounded(openingFieldValue(o,key)+delta*direction),...openingRange(o,key));
+    change(editOpening(key,cm,design));
+  } else {
+    change(resizeRoom(key,clamp(rounded(design[key]+delta*direction),roomMinimum(key),limits[1]),design));
+  }
+}
+
+const measurementIds=['width','depth','openingWidth','openingOffset'];
+for (const id of [...measurementIds,'name','wallColor','wallHex',...itemFields]) {
+  const field=$(id);
+  field.oninput=()=>previewEdit(id);
+  field.onchange=()=>{ previewEdit(id); finishEdit() };
+  field.onblur=()=>finishEdit();
+  field.onkeydown=e=>{
+    if (e.key==='Enter' || e.key==='Escape') {
+      e.preventDefault();
+      if (e.key==='Enter') previewEdit(id);
+      finishEdit(e.key==='Escape');
+      field.blur();
+    }
+    if (measurementIds.includes(id) && ['ArrowDown','ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      step(id,e.key==='ArrowUp'?1:-1);
+    }
+  };
+}
+for (const key of measurementIds) {
+  $(key+'Plus').onclick=()=>step(key,1);
+  $(key+'Minus').onclick=()=>step(key,-1);
+  $(key).onfocus=()=>$(key).select();
+}
+$('rename').onclick=()=>{
+  finishEdit();
+  $('rename').hidden=true;
+  $('name').hidden=false;
+  $('name').focus();
+  $('name').select();
+};
+$('undo').onclick=()=>historyMove(undoStack,redoStack);
+$('redo').onclick=()=>historyMove(redoStack,undoStack);
+$('metric').onclick=()=>{ finishEdit(); ui.feet=false; saveLocal(); render() };
+$('feet').onclick=()=>{ finishEdit(); ui.feet=true; saveLocal(); render() };
+$('grid').onclick=()=>{ ui.grid=!ui.grid; render() };
+$('zoomIn').onclick=()=>zoomTo((ui.three?ui.camera.zoom:ui.zoom)+25);
+$('zoomOut').onclick=()=>zoomTo((ui.three?ui.camera.zoom:ui.zoom)-25);
+$('fit').onclick=()=>zoomTo(100);
+window.addEventListener('keydown',e=>{
+  if (e.target instanceof HTMLInputElement || e.altKey || !(e.ctrlKey || e.metaKey)) return;
+  const key=e.key.toLowerCase();
+  if (key!=='z' && key!=='y') return;
+  e.preventDefault();
+  $(key==='y' || e.shiftKey?'redo':'undo').click();
+});
+
+function normalizedRoom(value={}) {
+  const next=clone({...defaults,...value});
+  for (const key of ['width','depth']) {
+    if (!Number.isFinite(next[key])) next[key]=defaults[key];
+    next[key]=clamp(next[key],...limits);
+  }
+  if (typeof next.name!=='string' || !next.name.trim()) next.name=defaults.name;
+  next.name=next.name.trim().slice(0,36);
+  next.wall=validHex(next.wall)?next.wall.toUpperCase():defaults.wall;
+  if (!finishes.some(f=>f.id===next.floor)) next.floor=defaults.floor;
+  for (const key of ['items','openings']) if (!Array.isArray(next[key])) next[key]=[];
+  validateOpenings(next);
+  validateItems(next);
+  return next;
+}
+
+function displayRoom(next,options={}) {
+  finishEdit(true);
+  document.activeElement?.blur();
+  pan=null;
+  openingDrag=null;
+  itemDrag=null;
+  orbitDrag=null;
+  showIssues(false);
+  $('itemList').replaceChildren();
+  $('itemTargets').replaceChildren();
+  showNotice('');
+  $('openings').replaceChildren();
+  $('openingTargets').replaceChildren();
+  ui={...initialView(),...options};
+  design=next;
+  document.querySelector('main').scrollTop=$('inspector').scrollTop=0;
+  render();
+}
+
+makeOptions();
+bindFurniture();
+bindChecks();
+bindOrbit();
+installIcons();
+bindOpenings();
+window.planner={get:projectState, load:loadDesign, reset:()=>loadDesign(exampleDesign())};
+bindProject();
+startProject();
+new ResizeObserver(drawPlan).observe(canvas);
+window.addEventListener('resize',drawPlan);
+
+})();
+</script>
+</body>
+</html>
